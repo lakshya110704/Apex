@@ -167,7 +167,7 @@ struct TodayView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink(destination: SettingsView(claude: claude, gamification: gamification)) {
+                    NavigationLink(destination: SettingsView(claude: claude, gamification: gamification, github: github)) {
                         Image(systemName: "gearshape.fill")
                             .foregroundStyle(ApexColor.textSecondary)
                     }
@@ -472,7 +472,7 @@ struct TodayView: View {
             let aiReady = claude.isConfigured
             Text(aiReady
                  ? "Generate a personalized plan for today."
-                 : "Choose an AI provider and add its key in Settings to enable AI planning.")
+                 : "Add an AI key in Settings to enable AI planning, or turn on Demo mode there to try it without one.")
                 .font(.subheadline)
                 .foregroundStyle(ApexColor.textSecondary)
                 .multilineTextAlignment(.center)

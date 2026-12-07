@@ -36,7 +36,7 @@ struct ContentView: View {
                 .tabItem { Label("Workouts", systemImage: "dumbbell.fill") }
                 .tag(1)
 
-            NutritionView(claude: claude, gamification: gamification)
+            NutritionView(claude: claude, gamification: gamification, healthKit: healthKit)
                 .tabItem { Label("Nutrition", systemImage: "fork.knife") }
                 .tag(2)
 

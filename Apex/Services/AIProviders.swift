@@ -14,7 +14,7 @@ enum ClaudeError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noAPIKey(let name):
-            return "No API key for \(name). Add one in Settings."
+            return "No API key for \(name). Add one in Settings, or turn on Demo mode there to try Apex without a key."
         case .consentRequired(let company):
             return "Turn on data sharing for \(company) in Settings first. Your health summary and meal photos are sent to \(company) when you use AI features."
         case .imagesNotSupported(let name):
@@ -326,6 +326,18 @@ extension AIProvider {
         return request
     }
 
+    /// Ollama treats "llama3.2" and "llama3.2:latest" as the same model.
+    static func installedName(_ name: String, in installed: [String]) -> String? {
+        func base(_ n: String) -> String { n.hasSuffix(":latest") ? String(n.dropLast(7)) : n }
+        let wanted = base(name.trimmingCharacters(in: .whitespaces))
+        guard !wanted.isEmpty else { return nil }
+        return installed.first { base($0) == wanted }
+    }
+
+    static func localModelInstalled(_ name: String, in installed: [String]) -> Bool {
+        installedName(name, in: installed) != nil
+    }
+
     /// Model ids this provider says it can chat with, sorted.
     func parseModels(_ data: Data) -> [String] {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
@@ -342,12 +354,159 @@ extension AIProvider {
         case .anthropic:
             ids = (json["data"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }.filter { $0.hasPrefix("claude") }
         case .local:
-            ids = []
+            // Ollama's /api/tags: {"models":[{"name":"llama3.2:latest"}, ...]}
+            ids = (json["models"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
         }
         // Gemini's own models first, then the rest, each group alphabetical.
         return Array(Set(ids)).sorted { x, y in
             let rx = x.hasPrefix("gemini") ? 0 : 1, ry = y.hasPrefix("gemini") ? 0 : 1
             return rx != ry ? rx < ry : x < y
         }
+    }
+}
+
+// MARK: - Demo mode
+
+/// Built-in replies for trying Apex without a key (App Review, portfolio viewers). Nothing leaves the phone.
+/// Replies are short, use the numbers Apex already has, and always say they are demo replies.
+enum DemoAI {
+    static let footer = "_Demo reply. Add a key in Settings for real coaching._"
+
+    // MARK: Meals
+
+    /// Rough per-portion numbers: kcal, protein, carbs, fat.
+    private static let foods: [(words: [String], kcal: Int, p: Double, c: Double, f: Double)] = [
+        (["chicken"], 280, 45, 0, 9), (["rice"], 240, 5, 52, 1), (["egg"], 150, 12, 1, 10),
+        (["salad"], 120, 3, 10, 7), (["pasta"], 380, 13, 72, 4), (["pizza"], 570, 24, 66, 22),
+        (["burger"], 540, 28, 40, 28), (["oat", "porridge"], 300, 10, 52, 6), (["banana"], 105, 1, 27, 0),
+        (["shake", "whey"], 160, 30, 5, 2), (["salmon", "fish"], 350, 34, 0, 22), (["paneer", "tofu"], 300, 20, 6, 22),
+        (["dal", "lentil"], 230, 14, 36, 3), (["roti", "bread", "toast"], 160, 5, 30, 2), (["yogurt", "curd"], 150, 12, 12, 5),
+        (["sandwich"], 420, 20, 45, 16), (["steak", "beef"], 450, 48, 0, 28), (["fries", "chips"], 360, 4, 46, 17),
+    ]
+
+    static func meal(fromText description: String) -> MealAnalysis {
+        let text = description.lowercased()
+        let hits = foods.filter { food in food.words.contains { text.contains($0) } }
+        guard !hits.isEmpty else {
+            return MealAnalysis(description: description.isEmpty ? "Meal" : description, estimatedCalories: 450,
+                                proteinGrams: 20, carbsGrams: 50, fatGrams: 16, confidence: "low",
+                                feedback: "Demo estimate for an average meal. Add a key in Settings for a real estimate.")
+        }
+        return MealAnalysis(
+            description: description,
+            estimatedCalories: hits.reduce(0) { $0 + $1.kcal },
+            proteinGrams: hits.reduce(0) { $0 + $1.p },
+            carbsGrams: hits.reduce(0) { $0 + $1.c },
+            fatGrams: hits.reduce(0) { $0 + $1.f },
+            confidence: "low",
+            feedback: "Demo estimate from a small built-in food list. Add a key in Settings for a real estimate."
+        )
+    }
+
+    static let photoMeal = MealAnalysis(
+        description: "Chicken rice bowl with vegetables (demo)", estimatedCalories: 620,
+        proteinGrams: 42, carbsGrams: 68, fatGrams: 16, confidence: "low",
+        feedback: "Demo mode can't read photos, so this is a sample result. Add a key in Settings to analyze your real meal."
+    )
+
+    // MARK: Plan
+
+    /// A plan in the cloud JSON format, built around today's scheduled sessions.
+    static func plan(context: ApexContext) -> String {
+        let tired = (1...2).contains(context.energyLevel) || context.recoveryRating.lowercased().contains("low")
+        let workout = context.scheduledWorkoutsToday.first ?? context.recentWorkoutTypes.first ?? "Gym"
+        let items: [(String, String, String)] = [
+            ("07:00", "morning", "Wake up, water and 10 min walk"),
+            ("08:00", "nutrition", "High-protein breakfast"),
+            ("09:30", "focus", "Deep work block, phone away"),
+            ("13:00", "nutrition", "Lunch with lean protein and veg"),
+            ("17:30", "workout", tired ? "Easy \(workout.lowercased()) or mobility, 30 min" : "\(workout) session"),
+            ("19:30", "nutrition", "Dinner, aim for your protein target"),
+            ("22:00", "evening", "Screens off, wind down for sleep"),
+        ]
+        let rows = items.map { #"{"time":"\#($0.0)","category":"\#($0.1)","activity":"\#($0.2)"}"# }
+        return "[" + rows.joined(separator: ",") + "]"
+    }
+
+    // MARK: Weekly review
+
+    /// A short review from the numbers in `WeeklyReviewEngine.dataBlock`, with one suggestion to try Accept.
+    static func weeklyReview(data: String, nextWeek: Date) -> String {
+        func first(_ pattern: String) -> String? {
+            guard let regex = try? NSRegularExpression(pattern: pattern),
+                  let match = regex.firstMatch(in: data, range: NSRange(data.startIndex..., in: data)),
+                  let range = Range(match.range(at: 1), in: data) else { return nil }
+            return String(data[range])
+        }
+        var sentences: [String] = []
+        if let done = first(#"Scheduled sessions done: (\d+ of \d+)"#) {
+            sentences.append("You got through \(done) of your scheduled sessions this week.")
+        }
+        if let sessions = first(#"Sessions logged: (\d+)"#), let before = first(#"Week before: (\d+)"#) {
+            let now = Int(sessions) ?? 0, prev = Int(before) ?? 0
+            sentences.append(now >= prev
+                ? "That's \(now) sessions, up from \(prev) the week before. Keep that rhythm."
+                : "That's \(now) sessions against \(prev) the week before, so protect your training slots next week.")
+        }
+        if let missed = first(#"Missed: ([^.\n]+)"#) {
+            sentences.append("Missed: \(missed). Pick one of those to make up early in the week.")
+        }
+        if sentences.isEmpty { sentences.append("A quiet week on the log. Start next week with one session you know you'll do.") }
+        sentences.append("For next week, add one easy Saturday morning run to build your base.")
+        return sentences.joined(separator: " ") + "\n\n" + footer
+            + "\n[schedule run: sat 08:00 from \(CoachMemoryEngine.isoDay(nextWeek))]"
+    }
+
+    // MARK: Chat
+
+    /// Answers the last user message from Apex's own numbers. Handles the evening and morning prompts too.
+    static func chat(lastMessage: String, context: ApexContext, today: Date = Date()) -> String {
+        let text = lastMessage.lowercased()
+
+        if text.contains("respond only with valid json") && text.contains("\"summary\"") {
+            return #"{"summary":"Solid day: you showed up and logged it, which is what builds streaks. (Demo reply)","priority":"Get to bed on time and start tomorrow with your first planned session."}"#
+        }
+        if text.contains("morning motivation") {
+            return "New day, clean slate. Hit your first plan item before 9 and the rest follows. (Demo reply, add a key in Settings for real coaching.)"
+        }
+
+        var reply: String
+        if text.contains("protein") || text.contains("calorie") || text.contains("eat") || text.contains("food") {
+            if context.proteinTarget > 0 {
+                let left = context.proteinTarget - Int(context.proteinGrams)
+                let kcalLeft = context.calorieTarget - context.todayMealCalories
+                reply = left > 0
+                    ? "You have **\(left) g protein** and about **\(max(kcalLeft, 0)) kcal** left today. A chicken or paneer dinner covers most of it."
+                    : "You've hit your protein target today. Keep dinner light and you'll land near **\(context.calorieTarget) kcal**."
+            } else {
+                reply = "Log a meal and allow body weight in Health (or set a target in Settings) and I'll track what's left for the day."
+            }
+        } else if text.contains("recover") || text.contains("push") || text.contains("tired") || text.contains("sleep") {
+            if context.sleepHours > 0 {
+                let good = context.sleepHours >= 7 && (context.hrv == 0 || context.hrv >= context.weeklyAvgHRV * 0.95)
+                reply = good
+                    ? "You slept **\(String(format: "%.1f", context.sleepHours)) h**, so you're good to push today. Go hard in your main session."
+                    : "Only **\(String(format: "%.1f", context.sleepHours)) h** of sleep. Train, but keep it moderate and get to bed early."
+            } else {
+                reply = "I don't have sleep data yet. Connect Health or do the morning check-in and I'll tell you how hard to go."
+            }
+        } else if text.contains("today") || text.contains("plan") || text.contains("workout") || text.contains("train") {
+            reply = context.scheduledWorkoutsToday.isEmpty
+                ? "Nothing is scheduled today. A 30-minute session or a long walk keeps the week on track."
+                : "Today is **\(context.scheduledWorkoutsToday.joined(separator: " and "))**. Eat something light 90 minutes before."
+        } else {
+            reply = "Good question. In demo mode I can answer about your protein and calories, recovery, and today's training."
+        }
+
+        // Show the memory flow: a stated goal is saved like a real coach would.
+        if let range = lastMessage.range(of: #"(my goal is|i want to) [^.!?\n]+"#, options: [.regularExpression, .caseInsensitive]) {
+            let goal = lastMessage[range]
+                .replacingOccurrences(of: #"(?i)^(my goal is( to)?|i want to)\s*"#, with: "", options: .regularExpression)
+            if goal.count > 3 {
+                reply = "Noted, I'll hold you to that. " + reply
+                return reply + "\n\n" + footer + "\n[remember goal: \(goal.prefix(1).uppercased() + goal.dropFirst())]"
+            }
+        }
+        return reply + "\n\n" + footer
     }
 }
