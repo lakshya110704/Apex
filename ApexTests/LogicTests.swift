@@ -956,4 +956,67 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(error(200, "not json"), .unexpected(200))
         XCTAssertEqual(GitHubService.FetchError.notFound.message, "GitHub has no user with that name.")
     }
+
+    // MARK: - Demo mode
+
+    func testDemoMealEstimatesFromWords() {
+        let meal = DemoAI.meal(fromText: "Chicken and rice with a banana")
+        XCTAssertEqual(meal.estimatedCalories, 280 + 240 + 105)
+        XCTAssertEqual(meal.proteinGrams, 51, accuracy: 0.01)
+        XCTAssertEqual(meal.confidence, "low")
+        XCTAssertEqual(DemoAI.meal(fromText: "something odd").estimatedCalories, 450, "unknown food gets an average meal")
+    }
+
+    func testDemoPlanParsesAndUsesTodaysSession() {
+        var ctx = ApexContext()
+        ctx.scheduledWorkoutsToday = ["Tennis"]
+        let blocks = PlanParser.blocks(from: DemoAI.plan(context: ctx))
+        XCTAssertEqual(blocks.count, 7)
+        XCTAssertTrue(blocks.contains { $0.category == "workout" && $0.activity == "Tennis session" })
+        ctx.energyLevel = 1
+        XCTAssertTrue(PlanParser.blocks(from: DemoAI.plan(context: ctx)).contains { $0.activity.hasPrefix("Easy tennis") })
+    }
+
+    func testDemoReviewUsesTheWeeksNumbersAndOffersOneSuggestion() {
+        let data = """
+        WEEK: Mon 30 Nov to Sun 6 Dec
+        Sessions logged: 5 (300 min). Week before: 4 (240 min).
+        Scheduled sessions done: 4 of 5.
+        Missed: Gym on Thu.
+        """
+        let nextMonday = CoachMemoryEngine.parseDay("2026-12-07")!
+        let parsed = WeeklyReviewEngine.parse(DemoAI.weeklyReview(data: data, nextWeek: nextMonday))
+        XCTAssertTrue(parsed.text.contains("4 of 5"))
+        XCTAssertTrue(parsed.text.contains("up from 4"))
+        XCTAssertTrue(parsed.text.contains("Gym on Thu"))
+        XCTAssertTrue(parsed.text.contains("Demo reply"))
+        XCTAssertEqual(parsed.suggestions.count, 1)
+        XCTAssertNotNil(WeeklyReviewEngine.change(from: parsed.suggestions[0]))
+    }
+
+    func testDemoChatAnswersFromNumbersAndSavesGoals() {
+        var ctx = ApexContext()
+        ctx.proteinTarget = 130; ctx.proteinGrams = 96; ctx.calorieTarget = 2300; ctx.todayMealCalories = 1300
+        let protein = DemoAI.chat(lastMessage: "How much protein do I have left?", context: ctx)
+        XCTAssertTrue(protein.contains("**34 g protein**"))
+        XCTAssertTrue(protein.contains("1000 kcal"))
+
+        let (text, saves) = CoachMemoryEngine.extract(from: DemoAI.chat(lastMessage: "My goal is to run a sub-25 5k by March.", context: ctx))
+        XCTAssertEqual(saves.map(\.text), ["Run a sub-25 5k by March"])
+        XCTAssertEqual(saves.first?.kind, .goal)
+        XCTAssertTrue(text.hasPrefix("Noted"))
+
+        let evening = DemoAI.chat(lastMessage: #"Respond ONLY with valid JSON: {"summary":"...","priority":"..."}"#, context: ctx)
+        XCTAssertNotNil(try? JSONSerialization.jsonObject(with: Data(evening.utf8)) as? [String: String])
+    }
+
+    func testDemoModeNeedsNoKeyAndNeverCallsOut() async throws {
+        let service = ClaudeService()
+        let wasOn = service.demoMode
+        defer { service.setDemoMode(wasOn) }
+        service.setDemoMode(true)
+        XCTAssertTrue(service.isConfigured)
+        let reply = try await service.chat(messages: [ChatMessage(role: .user, content: "What should I do today?")], context: ApexContext())
+        XCTAssertTrue(reply.contains("Demo reply"))
+    }
 }
