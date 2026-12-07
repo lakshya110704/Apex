@@ -8,6 +8,7 @@ struct SettingsView: View {
 
     var claude: ClaudeService
     var gamification: GamificationService
+    var github: GitHubService
 
     @State private var nameText = ""
     @State private var apiKeyText = ""
@@ -20,6 +21,8 @@ struct SettingsView: View {
     @State private var isFindingModels = false
     @State private var modelsError: String?
     @State private var githubText = ""
+    @State private var calorieTargetText = ""
+    @State private var proteinTargetText = ""
     @State private var showAPIKey = false
     @State private var showingOnboarding = false
     // Local AI
@@ -62,12 +65,48 @@ struct SettingsView: View {
                     } header: {
                         Text("Profile").foregroundStyle(ApexColor.textSecondary)
                     } footer: {
-                        Text("GitHub username pulls today's commit activity into your AI coach context.")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("GitHub username pulls today's commit activity into your AI coach context.")
+                                .foregroundStyle(ApexColor.textSecondary)
+                            if github.isLoading {
+                                Text("Checking GitHub...").foregroundStyle(ApexColor.textSecondary)
+                            } else if let error = github.lastError {
+                                Label(error, systemImage: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(ApexColor.warning)
+                            } else if github.lastFetched != nil {
+                                Label("\(github.todayCommits) commit\(github.todayCommits == 1 ? "" : "s") today", systemImage: "checkmark.circle.fill")
+                                    .foregroundStyle(ApexColor.success)
+                            }
+                        }
+                    }
+
+                    // Daily targets
+                    Section {
+                        targetRow("Calories", unit: "kcal", text: $calorieTargetText)
+                        targetRow("Protein", unit: "g", text: $proteinTargetText)
+                    } header: {
+                        Text("Daily targets").foregroundStyle(ApexColor.textSecondary)
+                    } footer: {
+                        Text("Leave empty to use an estimate from your body weight in Health (33 kcal and 1.8 g protein per kg). Nutrition and the coach use these numbers.")
                             .foregroundStyle(ApexColor.textSecondary)
                     }
 
                     // AI provider
                     Section {
+                        Toggle(isOn: Binding(
+                            get: { claude.demoMode },
+                            set: { claude.setDemoMode($0) }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Demo mode").foregroundStyle(ApexColor.textPrimary)
+                                Text("Try Apex without a key: sample replies built into the app, nothing leaves this phone.")
+                                    .font(.caption)
+                                    .foregroundStyle(ApexColor.textSecondary)
+                            }
+                        }
+                        .tint(ApexColor.accent)
+                        .listRowBackground(ApexColor.cardBg)
+
                         Picker("Provider", selection: Binding(
                             get: { claude.provider },
                             set: { choose($0) }
@@ -122,6 +161,8 @@ struct SettingsView: View {
                 nameText = profile?.name ?? ""
                 loadProviderFields()
                 githubText = profile?.githubUsername ?? ""
+                calorieTargetText = (profile?.customCalorieTarget ?? 0) > 0 ? "\(profile?.customCalorieTarget ?? 0)" : ""
+                proteinTargetText = (profile?.customProteinTarget ?? 0) > 0 ? "\(profile?.customProteinTarget ?? 0)" : ""
                 localHostText = claude.localAIHost
                 localPortText = claude.localAIPort == 0 ? "11434" : "\(claude.localAIPort)"
                 localModelText = claude.localAIModel
@@ -150,9 +191,44 @@ struct SettingsView: View {
         }
     }
 
+    private func targetRow(_ label: String, unit: String, text: Binding<String>) -> some View {
+        HStack {
+            Text(label).foregroundStyle(ApexColor.textSecondary)
+            Spacer()
+            TextField("Auto", text: text)
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(ApexColor.textPrimary)
+                .keyboardType(.numberPad)
+                .frame(maxWidth: 100)
+                .onChange(of: text.wrappedValue) { _, _ in saveTargets() }
+            Text(unit).foregroundStyle(ApexColor.textSecondary)
+        }
+        .listRowBackground(ApexColor.cardBg)
+    }
+
+    /// Anything that isn't a sensible whole number clears the target, so the weight estimate takes over again.
+    private func saveTargets() {
+        guard let profile else { return }
+        profile.customCalorieTarget = Self.parseTarget(calorieTargetText, range: 800...8000)
+        profile.customProteinTarget = Self.parseTarget(proteinTargetText, range: 20...400)
+    }
+
+    static func parseTarget(_ text: String, range: ClosedRange<Int>) -> Int {
+        let digits = text.filter(\.isNumber)
+        guard let value = Int(digits), range.contains(value) else { return 0 }
+        return value
+    }
+
     private func saveGitHub() {
         if let profile {
             profile.githubUsername = githubText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = profile.githubUsername
+            if name.isEmpty {
+                github.lastError = nil
+                github.lastFetched = nil
+            } else {
+                Task { await github.fetchActivity(username: name) }
+            }
         }
     }
 
@@ -186,7 +262,10 @@ struct SettingsView: View {
         claude.setAPIKey(typedKey, for: provider)
         claude.setModel(modelText == provider.defaultModel ? "" : modelText, for: provider)
         testResult = nil
-        withAnimation { showNotice(typedKey.isEmpty ? "Key removed" : "Key and model updated") }
+        // A real key means real replies from now on.
+        let leftDemo = typedKey.isNotEmpty && claude.demoMode
+        if leftDemo { claude.setDemoMode(false) }
+        withAnimation { showNotice(typedKey.isEmpty ? "Key removed" : leftDemo ? "Key saved, demo mode off" : "Key and model updated") }
         foundModels = []
         modelsError = nil
         loadModelsIfKeySaved()
@@ -445,18 +524,39 @@ struct SettingsView: View {
             }
             .listRowBackground(ApexColor.cardBg)
 
-            HStack {
-                Text("Model")
-                    .foregroundStyle(ApexColor.textSecondary)
-                Spacer()
-                TextField("llama3.2", text: $localModelText)
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(ApexColor.textPrimary)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .onSubmit { saveLocalAI() }
+            if claude.localModels.isEmpty {
+                HStack {
+                    Text("Model")
+                        .foregroundStyle(ApexColor.textSecondary)
+                    Spacer()
+                    TextField("llama3.2", text: $localModelText)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(ApexColor.textPrimary)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .onSubmit { saveLocalAI() }
+                }
+                .listRowBackground(ApexColor.cardBg)
+            } else {
+                Picker("Model", selection: Binding(
+                    get: { AIProvider.installedName(localModelText, in: claude.localModels) ?? localModelText },
+                    set: { localModelText = $0; saveLocalAI() }
+                )) {
+                    ForEach(Self.localModelChoices(installed: claude.localModels, current: localModelText), id: \.self) { name in
+                        Text(name).tag(name)
+                    }
+                }
+                .foregroundStyle(ApexColor.textPrimary)
+                .tint(ApexColor.accent)
+                .listRowBackground(ApexColor.cardBg)
+
+                if !AIProvider.localModelInstalled(localModelText, in: claude.localModels) {
+                    Label("\(localModelText.isEmpty ? "No model" : localModelText) is not installed on this server. Pick one above.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(ApexColor.warning)
+                        .listRowBackground(ApexColor.cardBg)
+                }
             }
-            .listRowBackground(ApexColor.cardBg)
 
             Button("Save and check connection") { saveLocalAI() }
                 .foregroundStyle(ApexColor.accent)
@@ -467,6 +567,12 @@ struct SettingsView: View {
             Text("Run Ollama on your own computer with OLLAMA_HOST=0.0.0.0. Nothing leaves your network. Meal photo analysis is not available with a local model; use Type it out or a cloud provider.")
                 .foregroundStyle(ApexColor.textSecondary)
         }
+    }
+
+    /// The server's models, plus the saved one if the server doesn't have it, so the picker can show what is set.
+    static func localModelChoices(installed: [String], current: String) -> [String] {
+        guard current.isNotEmpty, !AIProvider.localModelInstalled(current, in: installed) else { return installed }
+        return [current] + installed
     }
 
     private func saveLocalAI() {

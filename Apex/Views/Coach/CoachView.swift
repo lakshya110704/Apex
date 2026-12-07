@@ -147,7 +147,9 @@ struct CoachView: View {
 
                     promptChips
 
-                    Text("AI coaching based on your logged data. Not medical advice.")
+                    Text(claude.demoMode
+                         ? "Demo mode: built-in sample replies, nothing is sent. Add a key in Settings for real coaching."
+                         : "AI coaching based on your logged data. Not medical advice.")
                         .font(.caption2)
                         .foregroundStyle(ApexColor.textSecondary)
                         .padding(.bottom, 4)
@@ -235,16 +237,12 @@ struct CoachView: View {
     private var todayMeals: [MealEntry] { meals.filter { $0.date.isToday } }
 
     private func calorieTarget(for profile: UserProfile?) -> Int {
-        guard profile != nil else { return 0 }
-        let w = healthKit.weight > 0 ? healthKit.weight : 0
-        guard w > 0 else { return 0 }
-        return Int(w * 33)
+        guard let profile else { return 0 }
+        return NutritionTargets.calories(weightKg: healthKit.weight, custom: profile.customCalorieTarget)
     }
 
     private func proteinTarget(for profile: UserProfile?) -> Int {
-        let w = healthKit.weight > 0 ? healthKit.weight : 0
-        guard w > 0 else { return 0 }
-        return Int(w * 1.8)  // 1.8g per kg — athlete standard
+        NutritionTargets.protein(weightKg: healthKit.weight, custom: profile?.customProteinTarget ?? 0)
     }
 
     private func statChip(value: String, label: String, color: Color) -> some View {

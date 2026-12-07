@@ -204,7 +204,7 @@ struct WeeklyReviewView: View {
                 }
                 .buttonStyle(PressableStyle())
             } else {
-                Text("Choose an AI provider and add its key in Settings to get the coach's review. The numbers above work without one.")
+                Text("Add an AI key in Settings to get the coach's review, or turn on Demo mode there to try it. The numbers above work without one.")
                     .font(.subheadline)
                     .foregroundStyle(ApexColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
