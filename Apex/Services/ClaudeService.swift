@@ -332,7 +332,7 @@ final class ClaudeService {
     /// `data` is `WeeklyReviewEngine.dataBlock`; the reply is read with `WeeklyReviewEngine.parse`.
     func weeklyReview(data: String, name: String, nextWeek: Date) async throws -> String {
         if demoMode { return await demoReply { DemoAI.weeklyReview(data: data, nextWeek: nextWeek) } }
-        try await send(AIRequestSpec(
+        return try await send(AIRequestSpec(
             system: WeeklyReviewEngine.systemPrompt(name: name, nextWeek: nextWeek),
             messages: [AIMessage(role: .user, text: data)],
             maxTokens: 900
