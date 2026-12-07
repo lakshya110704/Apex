@@ -128,6 +128,8 @@ enum WeeklyReviewEngine {
         var tennisRecord: TennisTrends.Record
         /// Drills you used to practice but have not in three weeks.
         var staleDrills: [String]
+        /// Rated drills scoring lowest lately, as "Volley (2.3/5)".
+        var weakDrills: [String] = []
         var checkIns: Int
         var averageSleepScore: Int?
         var averageEnergy: Double?
@@ -183,9 +185,12 @@ enum WeeklyReviewEngine {
         let allTennis = sessions.filter { $0.type == .tennis && $0.date < end }
             .map { TennisTrends.Entry(date: $0.date, minutes: $0.minutes, details: $0.tennis) }
         let reference = min(now, cal.date(byAdding: .second, value: -1, to: end) ?? now)
-        let stale = TennisTrends.staleDrills(TennisTrends.drills(allTennis), days: 21, now: reference, calendar: cal)
+        let drillStats = TennisTrends.drills(allTennis)
+        let stale = TennisTrends.staleDrills(drillStats, days: 21, now: reference, calendar: cal)
             .prefix(2).map(\.name)
         let tennisWeeks = TennisTrends.weeks(allTennis, count: 4, now: reference, calendar: cal).map(\.minutes)
+        let weak = TennisTrends.weakestDrills(drillStats, limit: 2)
+            .map { "\($0.name) (\(String(format: "%.1f", $0.recentRating ?? 0))/5)" }
 
         let weekCheckIns = checkIns.filter { $0.date >= start && $0.date < end }
         let scores = weekCheckIns.map(\.sleepScore).filter { $0 > 0 }
@@ -204,6 +209,7 @@ enum WeeklyReviewEngine {
             previousMinutes: previous.reduce(0) { $0 + max($1.minutes, 0) },
             tennisRecord: record,
             staleDrills: Array(stale),
+            weakDrills: weak,
             checkIns: weekCheckIns.count,
             averageSleepScore: scores.isEmpty ? nil : Int((Double(scores.reduce(0, +)) / Double(scores.count)).rounded()),
             averageEnergy: energies.isEmpty ? nil : Double(energies.reduce(0, +)) / Double(energies.count),
@@ -235,7 +241,7 @@ enum WeeklyReviewEngine {
         }
         if s.extra > 0 { lines.append("Unscheduled sessions: \(s.extra).") }
 
-        if s.tennisRecord.played > 0 || !s.staleDrills.isEmpty || !s.tennisWeeks.isEmpty {
+        if s.tennisRecord.played > 0 || !s.staleDrills.isEmpty || !s.weakDrills.isEmpty || !s.tennisWeeks.isEmpty {
             lines.append("\n── TENNIS ──")
             if !s.tennisWeeks.isEmpty {
                 lines.append("Tennis minutes, last 4 weeks (oldest first): \(s.tennisWeeks.map(String.init).joined(separator: ", ")).")
@@ -246,6 +252,9 @@ enum WeeklyReviewEngine {
             }
             if !s.staleDrills.isEmpty {
                 lines.append("Drills not practiced in 3+ weeks: \(s.staleDrills.joined(separator: ", ")).")
+            }
+            if !s.weakDrills.isEmpty {
+                lines.append("Weakest drills lately, by their own ratings: \(s.weakDrills.joined(separator: ", ")).")
             }
         }
 

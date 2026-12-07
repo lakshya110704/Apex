@@ -229,6 +229,26 @@ struct TennisTrendsView: View {
                             .frame(width: 32, alignment: .trailing)
                     }
                 }
+                let weakest = TennisTrends.weakestDrills(drills)
+                if !weakest.isEmpty {
+                    Divider().background(ApexColor.cardBg2)
+                    Text("Weakest lately").apexLabel()
+                    ForEach(weakest, id: \.name) { drill in
+                        HStack {
+                            Text(drill.name)
+                                .font(.caption.bold())
+                                .foregroundStyle(ApexColor.textPrimary)
+                            Spacer()
+                            Text(String(format: "%.1f / 5", drill.recentRating ?? 0))
+                                .font(.caption.bold())
+                                .foregroundStyle(ApexColor.warning)
+                        }
+                    }
+                } else if !drills.contains(where: { $0.recentRating != nil }) {
+                    Text("Rate drills when you log a session to see which ones need work.")
+                        .font(.caption2)
+                        .foregroundStyle(ApexColor.textSecondary)
+                }
                 if !stale.isEmpty {
                     Divider().background(ApexColor.cardBg2)
                     Text("Not practiced in 3 weeks").apexLabel()
