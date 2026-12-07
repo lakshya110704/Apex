@@ -138,7 +138,13 @@ enum TennisTrends {
         var name: String
         var count: Int
         var lastPracticed: Date
+        /// Average of the latest three ratings (1 to 5), so recent progress shows. Nil when never rated.
+        var recentRating: Double? = nil
+        var ratingCount: Int = 0
     }
+
+    /// How many of the latest ratings make up a drill's recent rating.
+    static let recentRatingWindow = 3
 
     /// Drills you have practiced, most often first (ties: most recent first).
     static func drills(_ entries: [Entry]) -> [DrillStat] {
@@ -154,9 +160,29 @@ enum TennisTrends {
                 }
             }
         }
+        // Ratings, newest first, per drill.
+        var ratings: [String: [Int]] = [:]
+        for entry in entries.sorted(by: { $0.date > $1.date }) {
+            for (drill, rating) in entry.details?.drillRatings ?? [:] where (1...5).contains(rating) {
+                ratings[drill, default: []].append(rating)
+            }
+        }
+        for (drill, list) in ratings where byName[drill] != nil {
+            let recent = list.prefix(recentRatingWindow)
+            byName[drill]?.recentRating = Double(recent.reduce(0, +)) / Double(recent.count)
+            byName[drill]?.ratingCount = list.count
+        }
         return byName.values.sorted {
             $0.count != $1.count ? $0.count > $1.count : $0.lastPracticed > $1.lastPracticed
         }
+    }
+
+    /// Rated drills scoring under 3.5 lately, weakest first (ties: practiced more first).
+    static func weakestDrills(_ stats: [DrillStat], limit: Int = 3) -> [DrillStat] {
+        Array(stats
+            .filter { ($0.recentRating ?? 5) < 3.5 }
+            .sorted { ($0.recentRating ?? 5) != ($1.recentRating ?? 5) ? ($0.recentRating ?? 5) < ($1.recentRating ?? 5) : $0.count > $1.count }
+            .prefix(limit))
     }
 
     /// Drills you practiced before but not in the last `days` days, longest gap first.

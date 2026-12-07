@@ -417,7 +417,7 @@ Before, the review only suggested changes and nothing happened until you tapped 
 - `WeeklyReview.focus` and `undoData` are new optional fields (lightweight migration). Coach chat now says "Applied to their week" for the review's changes.
 
 ### Tests
-3 new tests (notes and tennis weeks in the request, the focus line and its one-week note in the plan inputs, Undo restoring the schedule with SwiftData). 100 of 100 pass on an iOS 27.2 simulator (ad-hoc signed).
+3 new tests (notes and tennis weeks in the request, the focus line and its one-week note in the plan inputs, Undo restoring the schedule with SwiftData), and the demo review now carries a focus line too. 110 of 110 pass on an iOS 27.2 simulator (ad-hoc signed), after merging the small fixes and demo mode.
 
 ### Seen on screen
 With a stand-in coach reply (no real model, no data): the review screen shows "Next week, adjusted" with the focus and "Gym Wed at 18:00 from Mon 14 Dec, Added, Undo"; the Weekly Schedule shows Gym on Wednesday at 18:00; after Rewrite there was still one Wednesday gym and one focus note. Undo was not tapped on screen (covered by the test). No real Gemini reply yet, so whether the model writes the focus line reliably is unknown.
