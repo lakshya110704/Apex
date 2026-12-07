@@ -455,6 +455,7 @@ enum DemoAI {
         sentences.append("For next week, add one easy Saturday morning run to build your base.")
         return sentences.joined(separator: " ") + "\n\n" + footer
             + "\n[schedule run: sat 08:00 from \(CoachMemoryEngine.isoDay(nextWeek))]"
+            + "\n[focus: Keep the easy days easy and make the Saturday run conversational]"
     }
 
     // MARK: Chat

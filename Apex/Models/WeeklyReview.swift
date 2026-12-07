@@ -11,15 +11,25 @@ final class WeeklyReview {
     var text: String
     /// Schedule changes the coach suggested, as `[schedule ...]` tags (see `WeeklyReviewEngine.parse`).
     var suggestions: [String]
-    /// The suggestions you accepted, which were added to your weekly schedule.
+    /// The suggestions applied to your weekly schedule (all of them when the review is written, minus any you undid).
     var accepted: [String]
+    /// Next week's focus, also saved as a Coach Memory note for that week. Empty when the coach gave none.
+    var focus: String = ""
+    /// How the schedule looked before each applied suggestion, keyed by its tag, so it can be undone.
+    var undoData: Data? = nil
 
-    init(weekStart: Date, text: String, suggestions: [String], createdAt: Date = Date()) {
+    var undoStates: [String: [WorkoutScheduleEntry.Snapshot]] {
+        get { undoData.flatMap { try? JSONDecoder().decode([String: [WorkoutScheduleEntry.Snapshot]].self, from: $0) } ?? [:] }
+        set { undoData = try? JSONEncoder().encode(newValue) }
+    }
+
+    init(weekStart: Date, text: String, suggestions: [String], focus: String = "", createdAt: Date = Date()) {
         self.id = UUID()
         self.weekStart = weekStart
         self.createdAt = createdAt
         self.text = text
         self.suggestions = suggestions
         self.accepted = []
+        self.focus = focus
     }
 }

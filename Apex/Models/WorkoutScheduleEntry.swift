@@ -47,10 +47,15 @@ final class WorkoutScheduleEntry {
 
 extension WorkoutScheduleEntry {
     /// Adds the session on each day of `change`, or turns it on and sets its time and start date if it is already there.
-    /// Used for changes the coach makes from chat and for weekly review suggestions you accept. Never removes anything.
-    static func apply(_ change: PlanUpdateEngine.ScheduleChange, to entries: [WorkoutScheduleEntry], in context: ModelContext) {
+    /// Used for changes the coach makes from chat and for weekly review suggestions. Never removes anything.
+    /// Returns how each touched day looked before, for `restore`.
+    @discardableResult
+    static func apply(_ change: PlanUpdateEngine.ScheduleChange, to entries: [WorkoutScheduleEntry], in context: ModelContext) -> [Snapshot] {
+        var before: [Snapshot] = []
         for day in change.days {
-            if let existing = entries.first(where: { $0.dayOfWeek == day && $0.workoutType == change.type }) {
+            let existing = entries.first(where: { $0.dayOfWeek == day && $0.workoutType == change.type })
+            before.append(Snapshot(day: day, type: change.type.rawValue, entry: existing))
+            if let existing {
                 existing.isEnabled = true
                 existing.startMinutes = change.startMinutes ?? existing.startMinutes
                 existing.startsOn = change.startsOn
@@ -60,6 +65,45 @@ extension WorkoutScheduleEntry {
                                                     startMinutes: change.startMinutes, startsOn: change.startsOn,
                                                     addedByCoach: true))
             }
+        }
+        return before
+    }
+
+    /// One day of the schedule before a change: gone (`existed` false) or its old settings.
+    struct Snapshot: Codable, Equatable {
+        var day: Int
+        var type: String
+        var existed: Bool
+        var isEnabled = false
+        var startMinutes: Int?
+        var startsOn: Date?
+        var addedByCoach = false
+
+        init(day: Int, type: String, entry: WorkoutScheduleEntry?) {
+            self.day = day
+            self.type = type
+            self.existed = entry != nil
+            if let entry {
+                isEnabled = entry.isEnabled
+                startMinutes = entry.startMinutes
+                startsOn = entry.startsOn
+                addedByCoach = entry.addedByCoach
+            }
+        }
+    }
+
+    /// Puts the schedule back the way `apply` found it.
+    static func restore(_ snapshots: [Snapshot], to entries: [WorkoutScheduleEntry], in context: ModelContext) {
+        for snap in snapshots {
+            guard let entry = entries.first(where: { $0.dayOfWeek == snap.day && $0.workoutTypeRaw == snap.type }) else { continue }
+            if !snap.existed {
+                context.delete(entry)
+                continue
+            }
+            entry.isEnabled = snap.isEnabled
+            entry.startMinutes = snap.startMinutes
+            entry.startsOn = snap.startsOn
+            entry.addedByCoach = snap.addedByCoach
         }
     }
 }

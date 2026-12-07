@@ -992,6 +992,8 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(parsed.text.contains("Demo reply"))
         XCTAssertEqual(parsed.suggestions.count, 1)
         XCTAssertNotNil(WeeklyReviewEngine.change(from: parsed.suggestions[0]))
+        XCTAssertEqual(parsed.focus, "Keep the easy days easy and make the Saturday run conversational")
+        XCTAssertFalse(parsed.text.contains("[focus"))
     }
 
     func testDemoChatAnswersFromNumbersAndSavesGoals() {
