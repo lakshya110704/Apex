@@ -119,4 +119,38 @@ final class TennisTrendsTests: XCTestCase {
         XCTAssertEqual(opponents[1].name, "Ana")
         XCTAssertNil(opponents[1].latestNote)
     }
+
+    // MARK: - Drill ratings
+
+    private func rated(_ ratings: [String: Int]) -> TennisDetails {
+        var d = details(drills: Array(ratings.keys))
+        d.drillRatings = ratings
+        return d
+    }
+
+    func testDrillRatingsUseTheLatestThree() {
+        let entries = [
+            TennisTrends.Entry(date: daysAgo(1), minutes: 60, details: rated(["Volleys": 4, "Serves": 2])),
+            TennisTrends.Entry(date: daysAgo(3), minutes: 60, details: rated(["Volleys": 4])),
+            TennisTrends.Entry(date: daysAgo(5), minutes: 60, details: rated(["Volleys": 1, "Serves": 3])),
+            TennisTrends.Entry(date: daysAgo(9), minutes: 60, details: rated(["Volleys": 1])),
+            TennisTrends.Entry(date: daysAgo(12), minutes: 60, details: details(drills: ["Lobs"])),
+        ]
+        let stats = TennisTrends.drills(entries)
+        let volleys = stats.first { $0.name == "Volleys" }
+        XCTAssertEqual(volleys?.recentRating ?? 0, 3.0, accuracy: 0.001, "the oldest 1 is outside the window")
+        XCTAssertEqual(volleys?.ratingCount, 4)
+        XCTAssertEqual(stats.first { $0.name == "Serves" }?.recentRating ?? 0, 2.5, accuracy: 0.001)
+        XCTAssertNil(stats.first { $0.name == "Lobs" }?.recentRating, "never rated")
+        XCTAssertEqual(TennisTrends.weakestDrills(stats).map(\.name), ["Serves", "Volleys"])
+    }
+
+    func testOutOfRangeRatingsAreIgnoredAndOldSessionsStillDecode() throws {
+        let stats = TennisTrends.drills([TennisTrends.Entry(date: now, minutes: 30, details: rated(["Lobs": 9]))])
+        XCTAssertNil(stats.first?.recentRating)
+        let old = #"{"court":"","opponent":"","setsWon":0,"setsLost":0,"gamesWon":0,"gamesLost":0,"drillsPracticed":["Lobs"]}"#
+        let decoded = try JSONDecoder().decode(TennisDetails.self, from: Data(old.utf8))
+        XCTAssertNil(decoded.drillRatings)
+        XCTAssertEqual(decoded.drillsPracticed, ["Lobs"])
+    }
 }

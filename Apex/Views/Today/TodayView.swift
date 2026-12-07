@@ -167,7 +167,7 @@ struct TodayView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink(destination: SettingsView(claude: claude, gamification: gamification)) {
+                    NavigationLink(destination: SettingsView(claude: claude, gamification: gamification, github: github)) {
                         Image(systemName: "gearshape.fill")
                             .foregroundStyle(ApexColor.textSecondary)
                     }

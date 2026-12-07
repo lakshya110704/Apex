@@ -157,3 +157,29 @@ enum AchievementID: String, CaseIterable {
     }
 }
 
+
+// MARK: - Nutrition targets
+
+/// Daily calorie and protein targets: your own numbers when you set them in Settings,
+/// otherwise rough rules from body weight. Zero means no target yet.
+enum NutritionTargets {
+    /// About 33 kcal per kg covers an active day of training; a starting point, not a prescription.
+    static func calories(weightKg: Double, custom: Int = 0) -> Int {
+        if custom > 0 { return custom }
+        return weightKg > 0 ? Int(weightKg * 33) : 0
+    }
+
+    /// 1.8 g per kg, a common target for people who train most days.
+    static func protein(weightKg: Double, custom: Int = 0) -> Int {
+        if custom > 0 { return custom }
+        return weightKg > 0 ? Int(weightKg * 1.8) : 0
+    }
+
+    /// "1,240 left", "on target" or "310 over", for the eaten total against a target.
+    static func remainingLabel(eaten: Int, target: Int) -> String {
+        guard target > 0 else { return "" }
+        let left = target - eaten
+        if abs(left) <= max(target / 50, 25) { return "on target" }
+        return left > 0 ? "\(left.formatted()) left" : "\((-left).formatted()) over"
+    }
+}

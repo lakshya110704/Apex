@@ -84,6 +84,8 @@ final class ClaudeService {
     private(set) var localAIHost: String = ""
     private(set) var localAIPort: Int = 11434
     private(set) var isLocalAIAvailable: Bool = false
+    /// Models installed on the Ollama server, read when the connection is checked.
+    private(set) var localModels: [String] = []
 
     /// Bumped whenever a key, model or consent value changes so SwiftUI re-reads them.
     private var revision = 0
@@ -184,7 +186,7 @@ final class ClaudeService {
     }
 
     func checkLocalAIAvailability() async {
-        guard localAIHost.isNotEmpty else { isLocalAIAvailable = false; return }
+        guard localAIHost.isNotEmpty else { isLocalAIAvailable = false; localModels = []; return }
         isCheckingLocalAI = true
         defer { isCheckingLocalAI = false }
         guard let url = URL(string: "\(ollamaBaseURL)/api/tags") else {
@@ -193,10 +195,12 @@ final class ClaudeService {
         do {
             var req = URLRequest(url: url, timeoutInterval: 3)
             req.httpMethod = "GET"
-            let (_, response) = try await URLSession.shared.data(for: req)
+            let (data, response) = try await URLSession.shared.data(for: req)
             isLocalAIAvailable = (response as? HTTPURLResponse)?.statusCode == 200
+            localModels = isLocalAIAvailable ? AIProvider.local.parseModels(data) : []
         } catch {
             isLocalAIAvailable = false
+            localModels = []
         }
     }
 

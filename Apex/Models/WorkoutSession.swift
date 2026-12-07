@@ -79,6 +79,8 @@ struct TennisDetails: Codable {
     var gamesWon: Int
     var gamesLost: Int
     var drillsPracticed: [String]
+    /// How each drill went, 1 (rough) to 5 (sharp). Optional so sessions saved before ratings still decode.
+    var drillRatings: [String: Int]? = nil
 
     var scoreFormatted: String {
         guard setsWon > 0 || setsLost > 0 else { return "Drills only" }
