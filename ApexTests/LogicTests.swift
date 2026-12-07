@@ -898,4 +898,62 @@ final class LogicTests: XCTestCase {
         XCTAssertNil(PlanUpdateEngine.clockMinutes("13pm"))
         XCTAssertEqual(WeeklyReviewEngine.parse("Good.\n[schedule gym — sat 09:00 from 2026-11-30]").suggestions.count, 1)
     }
+
+    // MARK: - Small fixes
+
+    func testNutritionTargetsPreferYourOwnNumbers() {
+        XCTAssertEqual(NutritionTargets.calories(weightKg: 70), 2310)
+        XCTAssertEqual(NutritionTargets.calories(weightKg: 70, custom: 2600), 2600)
+        XCTAssertEqual(NutritionTargets.calories(weightKg: 0), 0, "no weight and no target means no target")
+        XCTAssertEqual(NutritionTargets.protein(weightKg: 70), 126)
+        XCTAssertEqual(NutritionTargets.protein(weightKg: 0, custom: 150), 150)
+        XCTAssertEqual(NutritionTargets.remainingLabel(eaten: 1000, target: 2310), "1,310 left")
+        XCTAssertEqual(NutritionTargets.remainingLabel(eaten: 2300, target: 2310), "on target")
+        XCTAssertEqual(NutritionTargets.remainingLabel(eaten: 2700, target: 2310), "390 over")
+        XCTAssertEqual(NutritionTargets.remainingLabel(eaten: 500, target: 0), "")
+        XCTAssertEqual(SettingsView.parseTarget("2,400", range: 800...8000), 2400)
+        XCTAssertEqual(SettingsView.parseTarget("90000", range: 800...8000), 0, "out of range clears it")
+        XCTAssertEqual(SettingsView.parseTarget("", range: 800...8000), 0)
+    }
+
+    func testOllamaModelListAndMatching() {
+        let tags = Data(#"{"models":[{"name":"llama3.2:latest"},{"name":"qwen3:8b"}]}"#.utf8)
+        let installed = AIProvider.local.parseModels(tags)
+        XCTAssertEqual(installed, ["llama3.2:latest", "qwen3:8b"])
+        XCTAssertEqual(AIProvider.installedName("llama3.2", in: installed), "llama3.2:latest")
+        XCTAssertTrue(AIProvider.localModelInstalled("qwen3:8b", in: installed))
+        XCTAssertFalse(AIProvider.localModelInstalled("mistral", in: installed))
+        XCTAssertFalse(AIProvider.localModelInstalled("", in: installed))
+        XCTAssertEqual(SettingsView.localModelChoices(installed: installed, current: "mistral"), ["mistral", "llama3.2:latest", "qwen3:8b"])
+        XCTAssertEqual(SettingsView.localModelChoices(installed: installed, current: "llama3.2"), installed)
+        XCTAssertTrue(AIProvider.local.parseModels(Data("nope".utf8)).isEmpty)
+    }
+
+    func testGitHubActivityCountsTodayAndNamesErrors() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-07T18:00:00Z"))
+        let body = Data(#"""
+        [
+          {"type":"PushEvent","created_at":"2026-12-07T09:00:00Z","repo":{"name":"me/apex"},"payload":{"commits":[{},{}]}},
+          {"type":"PushEvent","created_at":"2026-12-07T10:00:00Z","repo":{"name":"me/apex"},"payload":{"push_id":1}},
+          {"type":"PushEvent","created_at":"2026-12-07T11:00:00Z","repo":{"name":"me/site"},"payload":{"size":3}},
+          {"type":"WatchEvent","created_at":"2026-12-07T12:00:00Z","repo":{"name":"me/x"}},
+          {"type":"PushEvent","created_at":"2026-12-06T23:00:00Z","repo":{"name":"me/old"},"payload":{"commits":[{}]}}
+        ]
+        """#.utf8)
+        let activity = try GitHubService.activity(status: 200, body: body, now: now, calendar: utc).get()
+        XCTAssertEqual(activity, .init(commits: 6, repos: ["apex", "site"]), "a push without a commit list counts as one")
+
+        func error(_ status: Int, _ body: String = "{}") -> GitHubService.FetchError? {
+            if case .failure(let e) = GitHubService.activity(status: status, body: Data(body.utf8)) { return e }
+            return nil
+        }
+        XCTAssertEqual(error(404), .notFound)
+        XCTAssertEqual(error(403), .rateLimited)
+        XCTAssertEqual(error(429), .rateLimited)
+        XCTAssertEqual(error(500), .unexpected(500))
+        XCTAssertEqual(error(200, "not json"), .unexpected(200))
+        XCTAssertEqual(GitHubService.FetchError.notFound.message, "GitHub has no user with that name.")
+    }
 }

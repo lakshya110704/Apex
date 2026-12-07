@@ -326,6 +326,18 @@ extension AIProvider {
         return request
     }
 
+    /// Ollama treats "llama3.2" and "llama3.2:latest" as the same model.
+    static func installedName(_ name: String, in installed: [String]) -> String? {
+        func base(_ n: String) -> String { n.hasSuffix(":latest") ? String(n.dropLast(7)) : n }
+        let wanted = base(name.trimmingCharacters(in: .whitespaces))
+        guard !wanted.isEmpty else { return nil }
+        return installed.first { base($0) == wanted }
+    }
+
+    static func localModelInstalled(_ name: String, in installed: [String]) -> Bool {
+        installedName(name, in: installed) != nil
+    }
+
     /// Model ids this provider says it can chat with, sorted.
     func parseModels(_ data: Data) -> [String] {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
@@ -342,7 +354,8 @@ extension AIProvider {
         case .anthropic:
             ids = (json["data"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }.filter { $0.hasPrefix("claude") }
         case .local:
-            ids = []
+            // Ollama's /api/tags: {"models":[{"name":"llama3.2:latest"}, ...]}
+            ids = (json["models"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
         }
         // Gemini's own models first, then the rest, each group alphabetical.
         return Array(Set(ids)).sorted { x, y in

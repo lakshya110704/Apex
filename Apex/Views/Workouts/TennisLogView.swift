@@ -24,6 +24,7 @@ struct TennisLogView: View {
     @State private var gamesWon = 0
     @State private var gamesLost = 0
     @State private var selectedDrills: Set<String> = []
+    @State private var drillRatings: [String: Int] = [:]
     @State private var notes = ""
 
     @State private var isSaving = false
@@ -120,6 +121,16 @@ struct TennisLogView: View {
                                     drillChip(drill)
                                 }
                             }
+                            if !selectedDrills.isEmpty {
+                                Divider().background(ApexColor.cardBg2)
+                                Text("How did they go?").apexLabel()
+                                ForEach(TennisDrillDatabase.all.filter { selectedDrills.contains($0) }, id: \.self) { drill in
+                                    ratingRow(drill)
+                                }
+                                Text("Optional. 1 is rough, 5 is sharp. Tennis Trends uses this to find your weakest drills.")
+                                    .font(.caption2)
+                                    .foregroundStyle(ApexColor.textSecondary)
+                            }
                         }
                         .padding(.horizontal)
 
@@ -144,6 +155,16 @@ struct TennisLogView: View {
                     durationMinutes = s.durationMinutes
                     averageHeartRate = s.averageHeartRate
                     caloriesBurned = s.caloriesBurned
+                    if let details = s.tennisDetails {
+                        court = details.court
+                        opponent = details.opponent
+                        setsWon = details.setsWon
+                        setsLost = details.setsLost
+                        gamesWon = details.gamesWon
+                        gamesLost = details.gamesLost
+                        selectedDrills = Set(details.drillsPracticed)
+                        drillRatings = details.drillRatings ?? [:]
+                    }
                 }
             }
             .toolbar {
@@ -191,7 +212,7 @@ struct TennisLogView: View {
     private func drillChip(_ drill: String) -> some View {
         let isSelected = selectedDrills.contains(drill)
         return Button {
-            if isSelected { selectedDrills.remove(drill) }
+            if isSelected { selectedDrills.remove(drill); drillRatings[drill] = nil }
             else { selectedDrills.insert(drill) }
         } label: {
             Text(drill)
@@ -202,6 +223,30 @@ struct TennisLogView: View {
                 .frame(maxWidth: .infinity)
                 .background(isSelected ? ApexColor.tennis : ApexColor.cardBg2)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private func ratingRow(_ drill: String) -> some View {
+        HStack {
+            Text(drill)
+                .font(.caption.bold())
+                .foregroundStyle(ApexColor.textPrimary)
+                .lineLimit(1)
+            Spacer()
+            ForEach(1...5, id: \.self) { value in
+                let filled = value <= (drillRatings[drill] ?? 0)
+                Button {
+                    // Tapping the current rating again clears it.
+                    drillRatings[drill] = drillRatings[drill] == value ? nil : value
+                } label: {
+                    Image(systemName: filled ? "circle.fill" : "circle")
+                        .font(.subheadline)
+                        .foregroundStyle(filled ? ApexColor.tennis : ApexColor.textSecondary)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(drill) \(value) of 5")
+            }
         }
     }
 
@@ -238,7 +283,8 @@ struct TennisLogView: View {
             setsLost: setsLost,
             gamesWon: gamesWon,
             gamesLost: gamesLost,
-            drillsPracticed: Array(selectedDrills)
+            drillsPracticed: Array(selectedDrills),
+            drillRatings: drillRatings.filter { selectedDrills.contains($0.key) }.nilIfEmpty
         )
 
         if let profile, session.xpEarned == 0 {
@@ -246,4 +292,8 @@ struct TennisLogView: View {
         }
         dismiss()
     }
+}
+
+private extension Dictionary {
+    var nilIfEmpty: Self? { isEmpty ? nil : self }
 }

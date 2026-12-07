@@ -15,6 +15,9 @@ final class UserProfile {
     /// Days in a row you finished every item of the day's plan.
     var planStreak: Int = 0
     var lastPlanCompletedDate: Date?
+    /// Your own daily targets from Settings. Zero means use the estimate from body weight.
+    var customCalorieTarget: Int = 0
+    var customProteinTarget: Int = 0
 
     // Computed helpers (non-persisted)
     var level: Int { LevelThresholds.level(for: xpPoints) }

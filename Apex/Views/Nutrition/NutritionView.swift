@@ -9,6 +9,7 @@ struct NutritionView: View {
 
     var claude: ClaudeService
     var gamification: GamificationService
+    var healthKit: HealthKitService
 
     @State private var showingCamera = false
     @State private var showingTextInput = false
@@ -21,6 +22,12 @@ struct NutritionView: View {
     private var totalProtein: Double { mealsOnDate.reduce(0.0) { $0 + $1.proteinGrams } }
     private var totalCarbs: Double  { mealsOnDate.reduce(0.0) { $0 + $1.carbsGrams } }
     private var totalFat: Double    { mealsOnDate.reduce(0.0) { $0 + $1.fatGrams } }
+    private var calorieTarget: Int {
+        NutritionTargets.calories(weightKg: healthKit.weight, custom: profile?.customCalorieTarget ?? 0)
+    }
+    private var proteinTarget: Int {
+        NutritionTargets.protein(weightKg: healthKit.weight, custom: profile?.customProteinTarget ?? 0)
+    }
 
     var body: some View {
         NavigationStack {
@@ -157,6 +164,8 @@ struct NutritionView: View {
                 }
             }
 
+            targetProgress
+
             if let shares = MacroSplit.shares(protein: totalProtein, carbs: totalCarbs, fat: totalFat) {
                 GeometryReader { geo in
                     HStack(spacing: 3) {
@@ -178,6 +187,42 @@ struct NutritionView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(ApexColor.cardBg)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var targetProgress: some View {
+        if calorieTarget > 0 {
+            let fraction = min(Double(totalCalories) / Double(calorieTarget), 1)
+            let over = totalCalories > calorieTarget + max(calorieTarget / 50, 25)
+            VStack(alignment: .leading, spacing: 6) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(ApexColor.cardBg2)
+                        Capsule()
+                            .fill(over ? ApexColor.warning : ApexColor.accent)
+                            .frame(width: max(geo.size.width * fraction, totalCalories > 0 ? 6 : 0))
+                    }
+                }
+                .frame(height: 8)
+                HStack {
+                    Text("Target \(calorieTarget.formatted()) kcal")
+                    if proteinTarget > 0 {
+                        Text("· \(Int(totalProtein)) of \(proteinTarget) g protein")
+                    }
+                    Spacer()
+                    Text(NutritionTargets.remainingLabel(eaten: totalCalories, target: calorieTarget))
+                        .bold()
+                        .foregroundStyle(over ? ApexColor.warning : ApexColor.textPrimary)
+                }
+                .font(.caption)
+                .foregroundStyle(ApexColor.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Text("No daily target yet. Set one in Settings, or allow body weight in Health for an estimate.")
+                .font(.caption)
+                .foregroundStyle(ApexColor.textSecondary)
+        }
     }
 
     private func macroLegend(_ label: String, grams: Double, color: Color) -> some View {
