@@ -172,7 +172,24 @@ final class ClaudeService {
 
     /// True when the selected provider can be called right now.
     var isConfigured: Bool {
-        provider.isCloud ? !apiKey.isEmpty : isLocalAIAvailable
+        if demoMode { return true }
+        return provider.isCloud ? !apiKey.isEmpty : isLocalAIAvailable
+    }
+
+    /// Built-in sample replies instead of a provider, for trying Apex without a key. Nothing is sent anywhere.
+    private(set) var demoMode: Bool = UserDefaults.standard.bool(forKey: UserDefaultsKeys.demoMode)
+
+    func setDemoMode(_ on: Bool) {
+        demoMode = on
+        UserDefaults.standard.set(on, forKey: UserDefaultsKeys.demoMode)
+    }
+
+    /// A short pause so demo replies feel like the real flow (loading states, haptics).
+    private func demoReply<T>(_ make: () -> T) async -> T {
+        isLoading = true
+        defer { isLoading = false }
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        return make()
     }
 
     func setLocalAI(host: String, port: Int, model: String) {
@@ -207,6 +224,7 @@ final class ClaudeService {
     // MARK: - Meal Analysis
 
     func analyzeMeal(image: UIImage) async throws -> MealAnalysis {
+        if demoMode { return await demoReply { DemoAI.photoMeal } }
         guard let jpegData = image.jpegData(compressionQuality: 0.7) else {
             throw ClaudeError.imageConversionFailed
         }
@@ -226,6 +244,7 @@ final class ClaudeService {
     }
 
     func analyzeMealText(_ description: String) async throws -> MealAnalysis {
+        if demoMode { return await demoReply { DemoAI.meal(fromText: description) } }
         let systemPrompt = """
         You are a nutrition analyst. Respond ONLY with valid JSON in this exact format:
         {"description":"<what the meal is>","calories":<integer>,"protein":<number>,"carbs":<number>,"fat":<number>,"confidence":"<low|medium|high>","feedback":"<2 sentences: what's good about this meal nutritionally, and one specific thing to improve next time>"}
@@ -265,6 +284,7 @@ final class ClaudeService {
     // MARK: - Generate Daily Plan
 
     func generateDailyPlan(context: ApexContext) async throws -> String {
+        if demoMode { return await demoReply { DemoAI.plan(context: context) } }
         let geminiPrompt = """
         You are Apex Coach. Output ONLY a JSON array — no other text, no markdown, no backticks:
         [{"time":"HH:MM","category":"morning|workout|nutrition|focus|evening","activity":"one-line description"}]
@@ -311,6 +331,7 @@ final class ClaudeService {
 
     /// `data` is `WeeklyReviewEngine.dataBlock`; the reply is read with `WeeklyReviewEngine.parse`.
     func weeklyReview(data: String, name: String, nextWeek: Date) async throws -> String {
+        if demoMode { return await demoReply { DemoAI.weeklyReview(data: data, nextWeek: nextWeek) } }
         try await send(AIRequestSpec(
             system: WeeklyReviewEngine.systemPrompt(name: name, nextWeek: nextWeek),
             messages: [AIMessage(role: .user, text: data)],
@@ -322,6 +343,10 @@ final class ClaudeService {
 
     /// `memory` is the block from `CoachMemoryEngine.promptSection`: saved goals and notes plus a recap of earlier chats.
     func chat(messages: [ChatMessage], context: ApexContext, memory: String = "") async throws -> String {
+        if demoMode {
+            let last = messages.last { $0.role == .user }?.content ?? ""
+            return await demoReply { DemoAI.chat(lastMessage: last, context: context) }
+        }
         var systemPrompt = buildCoachSystemPrompt(context: context)
         if memory.isNotEmpty { systemPrompt += "\n\n" + memory }
         systemPrompt += "\n\n" + CoachMemoryEngine.saveInstructions()

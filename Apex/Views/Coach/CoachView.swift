@@ -147,7 +147,9 @@ struct CoachView: View {
 
                     promptChips
 
-                    Text("AI coaching based on your logged data. Not medical advice.")
+                    Text(claude.demoMode
+                         ? "Demo mode: built-in sample replies, nothing is sent. Add a key in Settings for real coaching."
+                         : "AI coaching based on your logged data. Not medical advice.")
                         .font(.caption2)
                         .foregroundStyle(ApexColor.textSecondary)
                         .padding(.bottom, 4)

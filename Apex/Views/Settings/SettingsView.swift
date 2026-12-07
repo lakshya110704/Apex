@@ -93,6 +93,20 @@ struct SettingsView: View {
 
                     // AI provider
                     Section {
+                        Toggle(isOn: Binding(
+                            get: { claude.demoMode },
+                            set: { claude.setDemoMode($0) }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Demo mode").foregroundStyle(ApexColor.textPrimary)
+                                Text("Try Apex without a key: sample replies built into the app, nothing leaves this phone.")
+                                    .font(.caption)
+                                    .foregroundStyle(ApexColor.textSecondary)
+                            }
+                        }
+                        .tint(ApexColor.accent)
+                        .listRowBackground(ApexColor.cardBg)
+
                         Picker("Provider", selection: Binding(
                             get: { claude.provider },
                             set: { choose($0) }
@@ -248,7 +262,10 @@ struct SettingsView: View {
         claude.setAPIKey(typedKey, for: provider)
         claude.setModel(modelText == provider.defaultModel ? "" : modelText, for: provider)
         testResult = nil
-        withAnimation { showNotice(typedKey.isEmpty ? "Key removed" : "Key and model updated") }
+        // A real key means real replies from now on.
+        let leftDemo = typedKey.isNotEmpty && claude.demoMode
+        if leftDemo { claude.setDemoMode(false) }
+        withAnimation { showNotice(typedKey.isEmpty ? "Key removed" : leftDemo ? "Key saved, demo mode off" : "Key and model updated") }
         foundModels = []
         modelsError = nil
         loadModelsIfKeySaved()

@@ -97,6 +97,7 @@ enum UserDefaultsKeys {
     static let localAIModel  = "apex_local_ai_model"
     static let aiConsent     = "apex_ai_consent"
     static let aiProvider    = "apex_ai_provider"
+    static let demoMode      = "apex_demo_mode"
 }
 
 // MARK: - Achievement IDs
