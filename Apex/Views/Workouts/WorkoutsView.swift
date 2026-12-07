@@ -314,18 +314,8 @@ struct WorkoutsView: View {
         (2, "Mon"), (3, "Tue"), (4, "Wed"), (5, "Thu"), (6, "Fri"), (7, "Sat"), (1, "Sun")
     ]
 
-    private func startOfWeek() -> Date {
-        var cal = Calendar.current
-        cal.firstWeekday = 2 // Monday
-        return cal.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
-    }
-
     private func date(for dayOfWeek: Int) -> Date {
-        let monday = startOfWeek()
-        let cal = Calendar.current
-        // dayOfWeek: 1=Sun, 2=Mon...7=Sat. Monday is weekday 2.
-        let offset = (dayOfWeek == 1) ? 6 : (dayOfWeek - 2)
-        return cal.date(byAdding: .day, value: offset, to: monday) ?? monday
+        WeeklyReviewEngine.date(ofWeekday: dayOfWeek)
     }
 
     private func workoutsOn(_ day: Date) -> [WorkoutSession] {

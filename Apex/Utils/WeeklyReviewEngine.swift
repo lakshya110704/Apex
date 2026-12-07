@@ -17,6 +17,13 @@ enum WeeklyReviewEngine {
         return cal
     }
 
+    /// The date of `weekday` (1 = Sunday … 7 = Saturday) in the Monday-to-Sunday week holding `now`.
+    static func date(ofWeekday weekday: Int, inWeekOf now: Date = Date(), calendar: Calendar = .current) -> Date {
+        let cal = mondayCalendar(calendar)
+        let monday = cal.dateInterval(of: .weekOfYear, for: now)?.start ?? cal.startOfDay(for: now)
+        return cal.date(byAdding: .day, value: (weekday + 5) % 7, to: monday) ?? monday
+    }
+
     /// The Monday the review covers: on Sunday the week ending today, any other day the last full week.
     static func reviewWeekStart(now: Date = Date(), calendar: Calendar = .current) -> Date {
         let cal = mondayCalendar(calendar)
