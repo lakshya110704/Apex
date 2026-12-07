@@ -583,14 +583,14 @@ struct CoachView: View {
         let completedToday = workoutsToday.map { $0.type.rawValue }
 
         // Workouts logged in Apex this week
-        let weekStart = cal.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
+        let weekStart = WeeklyReviewEngine.date(ofWeekday: 2)  // Monday, like the missed count below
         let weeklyApexWorkouts = workouts.filter { $0.date >= weekStart }.count
 
         // Missed workouts this week
         var missedCount = 0
         for entry in scheduleEntries where entry.isEnabled {
-            if let dayDate = dateInCurrentWeek(for: entry.dayOfWeek), entry.isActive(on: dayDate),
-               dayDate < Date() && !cal.isDateInToday(dayDate) {
+            let dayDate = WeeklyReviewEngine.date(ofWeekday: entry.dayOfWeek)
+            if entry.isActive(on: dayDate), dayDate < Date() && !cal.isDateInToday(dayDate) {
                 let done = workouts.contains { cal.isDate($0.date, inSameDayAs: dayDate) && $0.type == entry.workoutType }
                 if !done { missedCount += 1 }
             }
@@ -635,14 +635,5 @@ struct CoachView: View {
             githubCommitsToday: github.todayCommits,
             githubActiveRepos: github.activeRepos
         )
-    }
-
-    private func dateInCurrentWeek(for dayOfWeek: Int) -> Date? {
-        var cal = Calendar.current
-        cal.firstWeekday = 2
-        guard let weekInterval = cal.dateInterval(of: .weekOfYear, for: Date()) else { return nil }
-        let monday = weekInterval.start
-        let offset = (dayOfWeek == 1) ? 6 : (dayOfWeek - 2)
-        return cal.date(byAdding: .day, value: offset, to: monday)
     }
 }

@@ -23,45 +23,20 @@ extension View {
             .background(ApexColor.cardBg)
             .clipShape(RoundedRectangle(cornerRadius: 16))
     }
-
-    func apexCard2(padding: CGFloat = 16) -> some View {
-        self
-            .padding(padding)
-            .background(ApexColor.cardBg2)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
 }
 
 // MARK: - Date
 
 extension Date {
+    // DateFormatter is slow to create, and these run in list rows.
+    private static let shortTimeFormat: DateFormatter = { let f = DateFormatter(); f.timeStyle = .short; return f }()
+    private static let mediumDateFormat: DateFormatter = { let f = DateFormatter(); f.dateStyle = .medium; return f }()
+    private static let dayAndMonthFormat: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MMM d"; return f }()
+
     var isToday: Bool { Calendar.current.isDateInToday(self) }
-    var isYesterday: Bool { Calendar.current.isDateInYesterday(self) }
-
-    var shortTime: String {
-        let f = DateFormatter()
-        f.timeStyle = .short
-        return f.string(from: self)
-    }
-
-    var mediumDate: String {
-        let f = DateFormatter()
-        f.dateStyle = .medium
-        f.timeStyle = .none
-        return f.string(from: self)
-    }
-
-    var dayAndMonth: String {
-        let f = DateFormatter()
-        f.dateFormat = "MMM d"
-        return f.string(from: self)
-    }
-
-    var weekdayName: String {
-        let f = DateFormatter()
-        f.dateFormat = "EEEE"
-        return f.string(from: self)
-    }
+    var shortTime: String { Date.shortTimeFormat.string(from: self) }
+    var mediumDate: String { Date.mediumDateFormat.string(from: self) }
+    var dayAndMonth: String { Date.dayAndMonthFormat.string(from: self) }
 
     func isSameDay(as other: Date) -> Bool {
         Calendar.current.isDate(self, inSameDayAs: other)
@@ -70,19 +45,10 @@ extension Date {
     var startOfDay: Date { Calendar.current.startOfDay(for: self) }
 }
 
-// MARK: - Int / Double formatting
+// MARK: - Int
 
 extension Int {
-    var xpString: String { "\(self) XP" }
-    var caloriesString: String { "\(self) kcal" }
-    var minutesString: String { "\(self) min" }
     func nonZeroOr(_ fallback: Int) -> Int { self == 0 ? fallback : self }
-}
-
-extension Double {
-    var gramsString: String { String(format: "%.0fg", self) }
-    var hoursString: String { String(format: "%.1fh", self) }
-    var bpmString: String { String(format: "%.0f bpm", self) }
 }
 
 // MARK: - Color helpers

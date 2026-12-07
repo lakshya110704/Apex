@@ -261,7 +261,7 @@ struct TodayView: View {
                         .foregroundStyle(ApexColor.textSecondary)
                 }
             } else if let plan = todayPlan {
-                let blocks = parsePlanBlocks(from: plan.planText)
+                let blocks = PlanParser.blocks(from: plan.planText)
                 if blocks.isEmpty {
                     Text(plan.planText)
                         .font(.subheadline)
@@ -720,127 +720,6 @@ struct TodayView: View {
             .padding(.vertical, 32)
     }
 
-    private struct PlanBlock: Identifiable {
-        let id = UUID()
-        let time: String
-        let category: String
-        let activity: String
-
-        var key: String { PlanProgress.key(time: time, activity: activity) }
-
-        var iconName: String {
-            switch category {
-            case "morning":   return "sunrise.fill"
-            case "workout":   return "dumbbell.fill"
-            case "nutrition": return "fork.knife"
-            case "focus":     return "brain.head.profile"
-            case "evening":   return "moon.stars.fill"
-            default:          return "circle.fill"
-            }
-        }
-
-        var accentColor: Color {
-            switch category {
-            case "morning":   return .orange
-            case "workout":   return ApexColor.accent
-            case "nutrition": return ApexColor.success
-            case "focus":     return ApexColor.accentCyan
-            case "evening":   return .purple
-            default:          return ApexColor.textSecondary
-            }
-        }
-    }
-
-    private func parsePlanBlocks(from text: String) -> [PlanBlock] {
-        let stripped = text
-            .replacingOccurrences(of: "```json", with: "")
-            .replacingOccurrences(of: "```", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        // Strategy 1: pipe format — "HH:MM | category | activity" (Ollama output)
-        let pipeBlocks = parsePipeFormat(stripped)
-        if !pipeBlocks.isEmpty { return pipeBlocks }
-
-        // Strategy 2: JSON array — direct or with extraction (Gemini output)
-        for candidate in jsonCandidates(from: stripped) {
-            if let data = candidate.data(using: .utf8),
-               let array = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
-                let blocks = makePlanBlocks(from: array)
-                if !blocks.isEmpty { return blocks }
-            }
-        }
-        return []
-    }
-
-    // Parse "HH:MM | category | activity" lines
-    private func parsePipeFormat(_ text: String) -> [PlanBlock] {
-        text.components(separatedBy: "\n")
-            .compactMap { line -> PlanBlock? in
-                let parts = line.components(separatedBy: "|")
-                    .map { $0.trimmingCharacters(in: .whitespaces) }
-                guard parts.count >= 3,
-                      parts[0].contains(":"),
-                      !parts[2].isEmpty else { return nil }
-                return PlanBlock(
-                    time: cleanPlanTime(parts[0]),
-                    category: cleanPlanCategory(parts[1]),
-                    activity: parts[2]
-                )
-            }
-    }
-
-    private func jsonCandidates(from text: String) -> [String] {
-        var candidates: [String] = []
-        candidates.append(text)
-        if let start = text.firstIndex(of: "["), let end = text.lastIndex(of: "]") {
-            candidates.append(String(text[start...end]))
-        }
-        if text.hasPrefix("{"),
-           let data = text.data(using: .utf8),
-           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            for value in obj.values {
-                if let arr = value as? [[String: Any]],
-                   let rewrapped = try? JSONSerialization.data(withJSONObject: arr),
-                   let str = String(data: rewrapped, encoding: .utf8) {
-                    candidates.append(str)
-                }
-            }
-        }
-        return candidates
-    }
-
-    private func makePlanBlocks(from array: [[String: Any]]) -> [PlanBlock] {
-        array.compactMap { dict in
-            guard let rawTime = dict["time"] as? String,
-                  let activity = dict["activity"] as? String,
-                  activity.isNotEmpty else { return nil }
-            let time = cleanPlanTime(rawTime)
-            let category = cleanPlanCategory(dict["category"] as? String ?? "")
-            return PlanBlock(time: time, category: category, activity: activity)
-        }
-    }
-
-    // "08:00-09:00" or "8:00 AM" → "08:00"
-    private func cleanPlanTime(_ raw: String) -> String {
-        var t = raw.trimmingCharacters(in: .whitespaces)
-        if let dash = t.firstIndex(of: "-") { t = String(t[..<dash]).trimmingCharacters(in: .whitespaces) }
-        if let space = t.firstIndex(of: " ") { t = String(t[..<space]) }
-        // Pad single-digit hour: "7:30" → "07:30"
-        let parts = t.split(separator: ":")
-        if parts.count == 2, let h = Int(parts[0]), h < 10 { return "0\(h):\(parts[1])" }
-        return t
-    }
-
-    // "morning|workout" or "morning/nutrition" → "morning"
-    private func cleanPlanCategory(_ raw: String) -> String {
-        let valid = ["morning", "workout", "nutrition", "focus", "evening"]
-        let first = raw.lowercased()
-            .components(separatedBy: CharacterSet(charactersIn: "|/,; "))
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .first(where: { valid.contains($0) })
-        return first ?? "morning"
-    }
-
     private var todayWorkoutsSection: some View {
         ApexSectionCard(title: "Today's Workouts", systemImage: "dumbbell.fill", accentColor: ApexColor.accent) {
             ForEach(todayWorkouts) { workout in
@@ -1016,14 +895,15 @@ struct TodayView: View {
             let planText = try await claude.generateDailyPlan(context: ctx)
             let adjusted = automatic ? PlanUpdateEngine.adjustmentSummary(oldKey: previousKey, newKey: key) : ""
             // Items you already checked off stay checked if the new plan still has them; XP is settled to match.
+            let newKeys = PlanParser.blocks(from: planText).map(\.key)
             let carried = PlanProgress.carryOver(done: todayPlan?.doneKeys ?? [], previousXP: todayPlan?.xpEarned ?? 0,
-                                                 newKeys: parsePlanBlocks(from: planText).map(\.key))
+                                                 newKeys: newKeys)
             // Delete stale plans for today, then insert fresh
             for old in plans.filter({ $0.date.isToday }) { context.delete(old) }
             let fresh = DailyPlan(date: Date(), planText: planText, infoKeys: key, adjustedFor: adjusted)
             fresh.doneKeys = carried.done
             fresh.xpEarned = carried.planXP
-            fresh.isCompleted = carried.planXP > 0 && carried.done.count == Set(parsePlanBlocks(from: planText).map(\.key)).count
+            fresh.isCompleted = carried.planXP > 0 && carried.done.count == Set(newKeys).count
             context.insert(fresh)
             if let profile, carried.xpChange != 0 { gamification.settleXP(carried.xpChange, profile: profile) }
             try? context.save()
@@ -1058,6 +938,19 @@ struct TodayView: View {
         withAnimation(.easeOut(duration: 1.2)) {
             xpFloatOffset = -80
             xpFloatOpacity = 0
+        }
+    }
+}
+
+private extension PlanBlock {
+    var accentColor: Color {
+        switch category {
+        case "morning":   return .orange
+        case "workout":   return ApexColor.accent
+        case "nutrition": return ApexColor.success
+        case "focus":     return ApexColor.accentCyan
+        case "evening":   return .purple
+        default:          return ApexColor.textSecondary
         }
     }
 }
