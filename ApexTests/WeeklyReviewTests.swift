@@ -124,7 +124,42 @@ final class WeeklyReviewTests: XCTestCase {
         XCTAssertTrue(WeeklyReviewEngine.dataBlock(s, health: (7.2, 48), calendar: cal).contains("Watch 7-day averages: sleep 7.2h, HRV 48 ms."))
     }
 
+    func testNotesAndTennisWeeksReachTheModel() {
+        let s = WeeklyReviewEngine.stats(weekStart: weekStart, sessions: sessions, schedule: schedule, checkIns: [],
+                                         goals: [], notes: ["Left knee sore, no jumping"], now: date(11, 22), calendar: cal)
+        XCTAssertEqual(s.tennisWeeks, [0, 0, 0, 90], "Lobs a month back is outside the four weeks")
+        let block = WeeklyReviewEngine.dataBlock(s, calendar: cal)
+        XCTAssertTrue(block.contains("Tennis minutes, last 4 weeks (oldest first): 0, 0, 0, 90."), block)
+        XCTAssertTrue(block.contains("- Left knee sore, no jumping"))
+
+        let noTennis = WeeklyReviewEngine.stats(weekStart: weekStart, sessions: [], schedule: [], checkIns: [],
+                                                goals: [], now: date(11, 22), calendar: cal)
+        XCTAssertEqual(noTennis.tennisWeeks, [])
+        XCTAssertFalse(WeeklyReviewEngine.dataBlock(noTennis, calendar: cal).contains("TENNIS"))
+        XCTAssertFalse(WeeklyReviewEngine.dataBlock(noTennis, calendar: cal).contains("NOTES"))
+    }
+
     // MARK: Reply
+
+    func testFocusLineBecomesANoteForNextWeekOnly() {
+        let reply = "Good week.\n**[focus: bring back lobs, keep gym light for the knee]**\n[focus: second one ignored]"
+        let (text, _, focus) = WeeklyReviewEngine.parse(reply, calendar: cal)
+        XCTAssertEqual(text, "Good week.")
+        XCTAssertEqual(focus, "bring back lobs, keep gym light for the knee")
+        XCTAssertTrue(WeeklyReviewEngine.systemPrompt(name: "", nextWeek: weekStart).contains("[focus: ...]"))
+
+        let monday23 = cal.date(from: DateComponents(year: 2026, month: 11, day: 23))!
+        let note = WeeklyReviewEngine.focusNote(focus!, nextWeek: monday23, calendar: cal)
+        XCTAssertEqual(note.kind, .note)
+        XCTAssertEqual(note.text, "Weekly focus: bring back lobs, keep gym light for the knee")
+        XCTAssertFalse(note.isActive(on: date(11, 22), calendar: cal), "not the Sunday it was written")
+        XCTAssertTrue(note.isActive(on: date(11, 23), calendar: cal))
+        XCTAssertTrue(note.isActive(on: date(11, 29), calendar: cal))
+        XCTAssertFalse(note.isActive(on: date(11, 30), calendar: cal))
+        // Every daily plan that week gets it, so Today rebuilds around it.
+        XCTAssertEqual(PlanUpdateEngine.inputLines(memories: [note], schedule: [], on: date(11, 25), calendar: cal),
+                       ["Note: Weekly focus: bring back lobs, keep gym light for the knee"])
+    }
 
     func testParseKeepsTextAndValidSuggestions() {
         let reply = """
@@ -137,9 +172,10 @@ final class WeeklyReviewTests: XCTestCase {
         [schedule tennis: sat]
         [schedule run: sun]
         """
-        let (text, suggestions) = WeeklyReviewEngine.parse(reply, calendar: cal)
+        let (text, suggestions, focus) = WeeklyReviewEngine.parse(reply, calendar: cal)
         XCTAssertEqual(text, "Strong week: 3 sessions, up from 1.\nThursday tennis slipped again.")
         XCTAssertEqual(suggestions, ["[schedule gym: wed 18:00 from 2026-11-23]", "[schedule tennis: sat]"], "unknown types dropped, at most two")
+        XCTAssertNil(focus)
         let change = WeeklyReviewEngine.change(from: suggestions[0], calendar: cal)
         XCTAssertEqual(change?.type, .gym)
         XCTAssertEqual(change?.days, [4])
@@ -168,7 +204,7 @@ final class WeeklyReviewTests: XCTestCase {
                                                       accepted: ["[schedule gym: wed 18:00]"], now: date(11, 24), calendar: cal)
         XCTAssertTrue(section.hasPrefix("LAST WEEKLY REVIEW"))
         XCTAssertTrue(section.contains("Good week."))
-        XCTAssertTrue(section.contains("They accepted: Gym Wed at 18:00"))
+        XCTAssertTrue(section.contains("Applied to their week: Gym Wed at 18:00"))
         XCTAssertEqual(WeeklyReviewEngine.coachSection(weekStart: weekStart, text: "Good week.", accepted: [],
                                                        now: date(11, 30), calendar: cal), "")
     }
@@ -196,5 +232,36 @@ final class WeeklyReviewTests: XCTestCase {
         XCTAssertEqual(entries.map(\.dayOfWeek), [4, 6])
         XCTAssertTrue(entries.allSatisfy { $0.isEnabled && $0.startMinutes == 18 * 60 && $0.addedByCoach })
         XCTAssertEqual(try context.fetch(FetchDescriptor<WeeklyReview>()).first?.accepted, ["[schedule gym: wed fri 18:00]"])
+    }
+
+    @MainActor
+    func testUndoPutsTheScheduleBack() throws {
+        let container = try ModelContainer(for: WorkoutScheduleEntry.self, WeeklyReview.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(container)
+        let wednesday = WorkoutScheduleEntry(dayOfWeek: 4, workoutType: .gym, startMinutes: 7 * 60)
+        wednesday.isEnabled = false
+        context.insert(wednesday)
+        try context.save()
+
+        let review = WeeklyReview(weekStart: weekStart, text: "Move gym", suggestions: ["[schedule gym: wed fri 18:00]"])
+        context.insert(review)
+        let change = try XCTUnwrap(WeeklyReviewEngine.change(from: review.suggestions[0], calendar: cal))
+        review.undoStates[review.suggestions[0]] =
+            WorkoutScheduleEntry.apply(change, to: try context.fetch(FetchDescriptor<WorkoutScheduleEntry>()), in: context)
+        try context.save()
+        XCTAssertEqual(try context.fetch(FetchDescriptor<WorkoutScheduleEntry>()).count, 2)
+
+        let saved = try XCTUnwrap(try context.fetch(FetchDescriptor<WeeklyReview>()).first)
+        WorkoutScheduleEntry.restore(saved.undoStates[saved.suggestions[0]] ?? [],
+                                     to: try context.fetch(FetchDescriptor<WorkoutScheduleEntry>()), in: context)
+        try context.save()
+
+        let entries = try context.fetch(FetchDescriptor<WorkoutScheduleEntry>())
+        XCTAssertEqual(entries.count, 1, "Friday was new, so it is gone again")
+        XCTAssertEqual(entries.first?.dayOfWeek, 4)
+        XCTAssertEqual(entries.first?.isEnabled, false)
+        XCTAssertEqual(entries.first?.startMinutes, 7 * 60)
+        XCTAssertEqual(entries.first?.addedByCoach, false)
     }
 }

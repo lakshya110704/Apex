@@ -4,8 +4,10 @@ import Foundation
 /// the request sent to the model, and the schedule changes it suggests.
 ///
 /// The numbers are worked out on device, so the review screen shows them even without an AI key.
-/// The model only writes the words on top and may suggest up to two changes to the weekly schedule,
-/// which you accept one by one. Nothing is changed until you tap Accept.
+/// The model writes the words on top, up to two changes to the weekly schedule and one focus for next week.
+/// Writing the review applies them to next week on its own: the schedule changes go into Workouts and the
+/// focus becomes a Coach Memory note for next week, so every daily plan that week is built around it.
+/// Each schedule change can be undone from the review.
 enum WeeklyReviewEngine {
 
     // MARK: Which week
@@ -130,13 +132,17 @@ enum WeeklyReviewEngine {
         var averageSleepScore: Int?
         var averageEnergy: Double?
         var goals: [String]
+        /// Notes from Coach Memory (injuries, limits, preferences) the changes must respect.
+        var notes: [String] = []
+        /// Tennis minutes in the reviewed week and the three before, oldest first.
+        var tennisWeeks: [Int] = []
 
         /// "4 of 5", or nil when nothing was scheduled.
         var adherenceText: String? { planned > 0 ? "\(done) of \(planned)" : nil }
     }
 
     static func stats(weekStart: Date, sessions: [Session], schedule: [Slot], checkIns: [CheckIn],
-                      goals: [String], now: Date = Date(), calendar: Calendar = .current) -> Stats {
+                      goals: [String], notes: [String] = [], now: Date = Date(), calendar: Calendar = .current) -> Stats {
         let cal = mondayCalendar(calendar)
         let start = cal.startOfDay(for: weekStart)
         let end = cal.date(byAdding: .day, value: 7, to: start) ?? start
@@ -179,6 +185,7 @@ enum WeeklyReviewEngine {
         let reference = min(now, cal.date(byAdding: .second, value: -1, to: end) ?? now)
         let stale = TennisTrends.staleDrills(TennisTrends.drills(allTennis), days: 21, now: reference, calendar: cal)
             .prefix(2).map(\.name)
+        let tennisWeeks = TennisTrends.weeks(allTennis, count: 4, now: reference, calendar: cal).map(\.minutes)
 
         let weekCheckIns = checkIns.filter { $0.date >= start && $0.date < end }
         let scores = weekCheckIns.map(\.sleepScore).filter { $0 > 0 }
@@ -200,7 +207,9 @@ enum WeeklyReviewEngine {
             checkIns: weekCheckIns.count,
             averageSleepScore: scores.isEmpty ? nil : Int((Double(scores.reduce(0, +)) / Double(scores.count)).rounded()),
             averageEnergy: energies.isEmpty ? nil : Double(energies.reduce(0, +)) / Double(energies.count),
-            goals: goals
+            goals: goals,
+            notes: notes,
+            tennisWeeks: tennisWeeks.contains { $0 > 0 } ? tennisWeeks : []
         )
     }
 
@@ -226,8 +235,11 @@ enum WeeklyReviewEngine {
         }
         if s.extra > 0 { lines.append("Unscheduled sessions: \(s.extra).") }
 
-        if s.tennisRecord.played > 0 || !s.staleDrills.isEmpty {
+        if s.tennisRecord.played > 0 || !s.staleDrills.isEmpty || !s.tennisWeeks.isEmpty {
             lines.append("\n── TENNIS ──")
+            if !s.tennisWeeks.isEmpty {
+                lines.append("Tennis minutes, last 4 weeks (oldest first): \(s.tennisWeeks.map(String.init).joined(separator: ", ")).")
+            }
             if s.tennisRecord.played > 0 {
                 let rate = Int(((s.tennisRecord.winRate ?? 0) * 100).rounded())
                 lines.append("Matches: \(s.tennisRecord.text) (won \(rate)%).")
@@ -255,6 +267,10 @@ enum WeeklyReviewEngine {
 
         lines.append("\n── GOALS ──")
         lines.append(s.goals.isEmpty ? "None saved." : s.goals.map { "- \($0)" }.joined(separator: "\n"))
+        if !s.notes.isEmpty {
+            lines.append("\n── NOTES (injuries, limits, preferences; respect them) ──")
+            lines.append(s.notes.map { "- \($0)" }.joined(separator: "\n"))
+        }
         return lines.joined(separator: "\n")
     }
 
@@ -288,14 +304,18 @@ enum WeeklyReviewEngine {
         When a change adds a session to their regular week or sets its time, also put it on its own line at the very end as \
         [schedule tennis|gym|run|other: mon wed HH:MM from \(CoachMemoryEngine.isoDay(nextWeek))] (days required, time only if you are suggesting one). \
         Such a line only adds that session on those days or sets its time; it never removes anything, so describe removals in words only. \
-        At most two such lines. The app hides them and offers each one as a change the athlete can accept.
+        At most two such lines. \
+        Then add one last line [focus: ...] with one short sentence the daily plans should follow all next week, \
+        drawn from the numbers and notes (a drill to bring back, a lighter or harder week, a session to protect). \
+        The app hides these lines and applies them to next week by itself; the athlete can undo them.
         """
     }
 
     /// The review text and the schedule changes it suggests, as `[schedule ...]` tags so they can be stored and parsed again.
-    static func parse(_ reply: String, calendar: Calendar = .current) -> (text: String, suggestions: [String]) {
+    static func parse(_ reply: String, calendar: Calendar = .current) -> (text: String, suggestions: [String], focus: String?) {
         let pattern = #"\[\s*schedule\s+[a-z]+\s*[:\-–—]\s*[^\]]+?\s*\]"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return (reply, []) }
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return (reply, [], nil) }
+        let (reply, focus) = extractFocus(reply)
         let ns = reply as NSString
         let tags = regex.matches(in: reply, range: NSRange(location: 0, length: ns.length))
             .map { ns.substring(with: $0.range) }
@@ -303,8 +323,28 @@ enum WeeklyReviewEngine {
         // Any memory lines are not acted on here; just keep them off screen.
         let withoutMemory = CoachMemoryEngine.extract(from: reply).text
         let text = PlanUpdateEngine.extractScheduleChanges(from: withoutMemory, calendar: calendar).text
-        return (text, Array(tags.prefix(2)))
+        return (text, Array(tags.prefix(2)), focus)
     }
+
+    /// Takes the `[focus: ...]` line out of the reply. The first one wins.
+    static func extractFocus(_ reply: String) -> (text: String, focus: String?) {
+        let pattern = #"(?:\*\*|__|[*_`])?\[\s*focus\s*[:\-–—]\s*([^\]]+?)\s*\](?:\*\*|__|[*_`])?"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return (reply, nil) }
+        let ns = reply as NSString
+        let focus = regex.firstMatch(in: reply, range: NSRange(location: 0, length: ns.length))
+            .map { CoachMemoryEngine.clip(ns.substring(with: $0.range(at: 1)), CoachMemoryEngine.maxMemoryLength) }
+        let text = regex.stringByReplacingMatches(in: reply, range: NSRange(location: 0, length: ns.length), withTemplate: "")
+        return (text, focus?.isNotEmpty == true ? focus : nil)
+    }
+
+    /// The focus as a Coach Memory note for the seven days from `nextWeek`, so each daily plan that week is built around it.
+    static func focusNote(_ focus: String, nextWeek: Date, calendar: Calendar = .current) -> CoachMemoryEngine.Item {
+        let start = calendar.startOfDay(for: nextWeek)
+        return .init(kind: .note, text: focusPrefix + focus, validFrom: start,
+                     validUntil: calendar.date(byAdding: .day, value: 6, to: start))
+    }
+
+    static let focusPrefix = "Weekly focus: "
 
     static func change(from tag: String, calendar: Calendar = .current) -> PlanUpdateEngine.ScheduleChange? {
         PlanUpdateEngine.extractScheduleChanges(from: tag, calendar: calendar).changes.first
@@ -318,7 +358,7 @@ enum WeeklyReviewEngine {
         guard let shownUntil = cal.date(byAdding: .day, value: 14, to: weekStart), now < shownUntil, text.isNotEmpty else { return "" }
         var section = "LAST WEEKLY REVIEW (week of \(CoachMemoryEngine.shortDate(weekStart))): \(CoachMemoryEngine.clip(text, 500))"
         let changes = accepted.compactMap { change(from: $0, calendar: calendar) }.map(PlanUpdateEngine.describe)
-        if !changes.isEmpty { section += "\nThey accepted: " + changes.joined(separator: "; ") }
+        if !changes.isEmpty { section += "\nApplied to their week: " + changes.joined(separator: "; ") }
         return section
     }
 
