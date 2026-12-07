@@ -510,7 +510,7 @@ struct TodayView: View {
                     .frame(width: 36)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Your week in review").apexLabel()
-                    Text("See how the week went and what to change")
+                    Text("See how the week went and adjust next week")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(ApexColor.textPrimary)
                         .multilineTextAlignment(.leading)

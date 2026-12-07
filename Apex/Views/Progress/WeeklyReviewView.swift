@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 /// The coach's look back at one week: the numbers (worked out on device), the coach's words,
-/// and up to two schedule changes you can accept for next week.
+/// and next week's adjustments: up to two schedule changes and a focus, applied when the review is written.
 struct WeeklyReviewView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \WorkoutSession.date, order: .reverse) private var workouts: [WorkoutSession]
@@ -35,7 +35,9 @@ struct WeeklyReviewView: View {
             sessions: workouts.map { WeeklyReviewEngine.Session($0) },
             schedule: scheduleEntries.filter(\.isEnabled).map { WeeklyReviewEngine.Slot($0) },
             checkIns: checkIns.filter(\.isComplete).map { WeeklyReviewEngine.CheckIn($0) },
-            goals: memories.filter { $0.kind == .goal }.map(\.text)
+            goals: memories.filter { $0.kind == .goal }.map(\.text),
+            notes: memories.filter { $0.kind == .note && !$0.text.hasPrefix(WeeklyReviewEngine.focusPrefix) && !$0.item.isExpired() }
+                .map(\.text)
         )
     }
 
@@ -180,16 +182,17 @@ struct WeeklyReviewView: View {
                     .font(.body)
                     .foregroundStyle(ApexColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                if !review.suggestions.isEmpty {
+                if !review.suggestions.isEmpty || review.focus.isNotEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("For next week").apexLabel()
+                        Text("Next week, adjusted").apexLabel()
+                        if review.focus.isNotEmpty { focusRow(review.focus) }
                         ForEach(review.suggestions, id: \.self) { tag in
                             suggestionRow(tag, review: review)
                         }
                     }
                 }
             } else if claude.isConfigured {
-                Text("Your coach reads the numbers above and your goals, says what went well and what didn't, and suggests changes for next week.")
+                Text("Your coach reads the numbers above, your goals and notes, says what went well and what didn't, and adjusts next week's plan for you.")
                     .font(.subheadline)
                     .foregroundStyle(ApexColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -240,8 +243,12 @@ struct WeeklyReviewView: View {
                     Label("Added", systemImage: "checkmark")
                         .font(.caption.bold())
                         .foregroundStyle(ApexColor.success)
+                    Button("Undo") { undo(tag, review: review) }
+                        .font(.caption.bold())
+                        .foregroundStyle(ApexColor.accent)
+                        .accessibilityHint("Puts your weekly schedule back the way it was.")
                 } else {
-                    Button("Accept") { accept(change, tag: tag, review: review) }
+                    Button("Apply") { apply(change, tag: tag, review: review) }
                         .font(.caption.bold())
                         .foregroundStyle(ApexColor.onAccent)
                         .padding(.horizontal, 14)
@@ -259,6 +266,28 @@ struct WeeklyReviewView: View {
         }
     }
 
+    private func focusRow(_ focus: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "scope")
+                .foregroundStyle(ApexColor.accent)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(focus)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(ApexColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Built into every daily plan next week. Forget it in Coach Memory.")
+                    .font(.caption)
+                    .foregroundStyle(ApexColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(ApexColor.cardBg2)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
     // MARK: - Actions
 
     private func write(_ s: WeeklyReviewEngine.Stats) async {
@@ -266,18 +295,33 @@ struct WeeklyReviewView: View {
         isWriting = true
         error = nil
         let health = coversThisWeek ? (sleepHours: healthKit.weeklyAvgSleep, hrv: healthKit.weeklyAvgHRV) : nil
+        let nextWeek = WeeklyReviewEngine.suggestionStart()
         do {
             let raw = try await claude.weeklyReview(
                 data: WeeklyReviewEngine.dataBlock(s, health: health),
                 name: profiles.first?.name ?? "",
-                nextWeek: WeeklyReviewEngine.suggestionStart()
+                nextWeek: nextWeek
             )
-            let (text, suggestions) = WeeklyReviewEngine.parse(raw)
+            let (text, suggestions, focus) = WeeklyReviewEngine.parse(raw)
             guard text.isNotEmpty else { throw ClaudeError.parseError }
+            // A rewrite replaces the old review's adjustments instead of stacking on them.
             for old in reviews where Calendar.current.isDate(old.weekStart, inSameDayAs: weekStart) {
+                for tag in old.accepted.reversed() { undo(tag, review: old) }
+                removeFocusNote(old.focus)
                 context.delete(old)
             }
-            context.insert(WeeklyReview(weekStart: weekStart, text: text, suggestions: suggestions))
+            try? context.save()
+
+            let review = WeeklyReview(weekStart: weekStart, text: text, suggestions: suggestions, focus: focus ?? "")
+            context.insert(review)
+            for tag in suggestions {
+                if let change = WeeklyReviewEngine.change(from: tag) { apply(change, tag: tag, review: review) }
+            }
+            if let focus {
+                let note = WeeklyReviewEngine.focusNote(focus, nextWeek: nextWeek)
+                context.insert(CoachMemory(kind: .note, text: note.text, addedByCoach: true,
+                                           validFrom: note.validFrom, validUntil: note.validUntil))
+            }
             try? context.save()
         } catch {
             self.error = error.localizedDescription
@@ -285,9 +329,29 @@ struct WeeklyReviewView: View {
         isWriting = false
     }
 
-    private func accept(_ change: PlanUpdateEngine.ScheduleChange, tag: String, review: WeeklyReview) {
-        WorkoutScheduleEntry.apply(WeeklyReviewEngine.startingNoEarlierThanToday(change), to: scheduleEntries, in: context)
-        review.accepted.append(tag)
+    /// The schedule as stored now; the @Query copy lags behind deletes made in the same action.
+    private var currentSchedule: [WorkoutScheduleEntry] {
+        (try? context.fetch(FetchDescriptor<WorkoutScheduleEntry>())) ?? scheduleEntries
+    }
+
+    private func apply(_ change: PlanUpdateEngine.ScheduleChange, tag: String, review: WeeklyReview) {
+        let before = WorkoutScheduleEntry.apply(WeeklyReviewEngine.startingNoEarlierThanToday(change), to: currentSchedule, in: context)
+        review.undoStates[tag] = before
+        if !review.accepted.contains(tag) { review.accepted.append(tag) }
         try? context.save()
+    }
+
+    private func undo(_ tag: String, review: WeeklyReview) {
+        WorkoutScheduleEntry.restore(review.undoStates[tag] ?? [], to: currentSchedule, in: context)
+        review.undoStates[tag] = nil
+        review.accepted.removeAll { $0 == tag }
+        try? context.save()
+    }
+
+    private func removeFocusNote(_ focus: String) {
+        guard focus.isNotEmpty else { return }
+        for memory in memories where memory.addedByCoach && memory.text == WeeklyReviewEngine.focusPrefix + focus {
+            context.delete(memory)
+        }
     }
 }

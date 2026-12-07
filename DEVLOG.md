@@ -400,6 +400,30 @@ Not seen on screen: the simulator has no plan and its saved Gemini key is reject
 
 ---
 
+## Session 15 - The weekly review adjusts next week
+
+### What
+Writing the weekly review now changes next week by itself. The coach's schedule changes go straight into your weekly schedule, and a one-line focus for the week becomes a Coach Memory note that every daily plan that week is built around.
+
+### Why
+Before, the review only suggested changes and nothing happened until you tapped Accept on each one, and the daily plans never heard about the review at all. Tennis trends and Coach Memory notes (injuries, limits) were not in the review either.
+
+### How it works
+- The review request now also gets your Coach Memory notes (expired ones and old weekly focuses left out) and your tennis minutes for the reviewed week and the three before.
+- The model ends with up to two `[schedule ...]` lines as before, plus one `[focus: ...]` line. Both are hidden from the text.
+- Each schedule change is applied when the review is saved (`WorkoutScheduleEntry.apply`, which now returns how each touched day looked before). The review stores that in `WeeklyReview.undoData`, and each change row has Undo, which puts the schedule back (`WorkoutScheduleEntry.restore`: a day that was new is deleted, an existing one gets its old settings). An undone change shows Apply.
+- The focus is saved as a note "Weekly focus: ..." valid Monday to Sunday of next week (`WeeklyReviewEngine.focusNote`), so it is in each of those days' plan inputs and an existing plan rebuilds around it. Forget it in Coach Memory.
+- Rewrite undoes the old review's changes and removes its focus note before applying the new ones, so they never stack.
+- `WeeklyReview.focus` and `undoData` are new optional fields (lightweight migration). Coach chat now says "Applied to their week" for the review's changes.
+
+### Tests
+3 new tests (notes and tennis weeks in the request, the focus line and its one-week note in the plan inputs, Undo restoring the schedule with SwiftData). 100 of 100 pass on an iOS 27.2 simulator (ad-hoc signed).
+
+### Seen on screen
+With a stand-in coach reply (no real model, no data): the review screen shows "Next week, adjusted" with the focus and "Gym Wed at 18:00 from Mon 14 Dec, Added, Undo"; the Weekly Schedule shows Gym on Wednesday at 18:00; after Rewrite there was still one Wednesday gym and one focus note. Undo was not tapped on screen (covered by the test). No real Gemini reply yet, so whether the model writes the focus line reliably is unknown.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills
