@@ -424,6 +424,18 @@ With a stand-in coach reply (no real model, no data): the review screen shows "N
 
 ---
 
+## Session 16 - First launch check-in
+
+### What
+On a new install the morning check-in's project step looked required: it said "add one below" and the only way on was "Lock in focus". It never actually blocked, but nothing said so. With no project picked the button now reads "Skip for now", and the empty text says you can skip.
+
+The finished check-in is now saved right away. It used to wait for SwiftData's autosave, so closing the app soon after finishing could lose it and show the check-in again.
+
+### Tests
+110 of 110 pass on an iOS 27.2 simulator (ad-hoc signed). No new unit test. Seen on a fresh install: skipped the project step, finished, killed the app a second later, and the check-in was already in the database.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills

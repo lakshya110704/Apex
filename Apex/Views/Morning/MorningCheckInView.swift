@@ -253,7 +253,7 @@ struct MorningCheckInView: View {
             ScrollView {
                 VStack(spacing: 10) {
                     if activeProjects.isEmpty {
-                        Text("No projects yet — add one below")
+                        Text("No projects yet. Add one or skip.")
                             .font(.subheadline)
                             .foregroundStyle(ApexColor.textSecondary)
                             .padding()
@@ -459,7 +459,7 @@ struct MorningCheckInView: View {
         case 0: return "Let's go"
         case 1: return "Got it"
         case 2: return "Set my energy"
-        case 3: return "Lock in focus"
+        case 3: return selectedProjects.isEmpty ? "Skip for now" : "Lock in focus"
         case 4: return "Enter Apex →"
         default: return "Continue"
         }
@@ -617,5 +617,8 @@ struct MorningCheckInView: View {
                 $0.lastFocusedAt = Date()
                 $0.totalFocusDays += 1
             }
+
+        // Autosave can lag by many seconds; closing the app before it would bring the check-in back.
+        try? context.save()
     }
 }
