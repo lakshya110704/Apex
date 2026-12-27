@@ -450,7 +450,10 @@ The finished check-in is now saved right away. It used to wait for SwiftData's a
 - The start time of a focus session is when it started, not when it was stopped.
 
 ### Tests
-6 new tests in `DailyLoopTests`. Not run yet.
+6 new tests in `DailyLoopTests`. 116 of 116 pass on an iOS 27.2 simulator (ad-hoc signed).
+
+### Seen on screen
+Fresh install on the simulator: a project picked in the check-in was in the saved row. A focus session kept the right time through 2 minutes in Settings, and through closing and reopening the app. Not seen: the check-in and refresh after a real night, real Health data, and the evening check-in following the morning one.
 
 ---
 
