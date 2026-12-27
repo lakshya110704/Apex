@@ -74,6 +74,19 @@ final class MorningCheckIn {
         self.isComplete = false
     }
 
+    /// A finished check-in for today. The project names are what the daily plan and the coach read as today's focus.
+    static func completed(energyLevel: Int, sleepScore: Int, recoveryRating: String,
+                          motivation: String, focusProjects: [String]) -> MorningCheckIn {
+        let checkIn = MorningCheckIn()
+        checkIn.energyLevel = energyLevel
+        checkIn.sleepScore = sleepScore
+        checkIn.recoveryRating = recoveryRating
+        checkIn.aiMotivation = motivation
+        checkIn.focusProjectNames = focusProjects
+        checkIn.isComplete = true
+        return checkIn
+    }
+
     static func sleepScore(hours: Double, hrv: Double) -> Int {
         guard hours > 0 || hrv > 0 else { return 0 }   // no Health data, not a bad night
         var score = 0

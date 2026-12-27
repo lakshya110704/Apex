@@ -602,21 +602,20 @@ struct MorningCheckInView: View {
     // MARK: - Save
 
     private func saveCheckIn() {
-        let checkIn = MorningCheckIn()
-        checkIn.energyLevel = energyLevel
-        checkIn.sleepScore = sleepScore
-        checkIn.recoveryRating = recoveryRating
-        checkIn.aiMotivation = motivation
-        checkIn.isComplete = true
-        context.insert(checkIn)
+        let focused = activeProjects.filter { selectedProjects.contains($0.persistentModelID) }
+        context.insert(MorningCheckIn.completed(
+            energyLevel: energyLevel,
+            sleepScore: sleepScore,
+            recoveryRating: recoveryRating,
+            motivation: motivation,
+            focusProjects: focused.map(\.name)
+        ))
 
         // Mark selected projects as focused today
-        activeProjects
-            .filter { selectedProjects.contains($0.persistentModelID) }
-            .forEach {
-                $0.lastFocusedAt = Date()
-                $0.totalFocusDays += 1
-            }
+        focused.forEach {
+            $0.lastFocusedAt = Date()
+            $0.totalFocusDays += 1
+        }
 
         // Autosave can lag by many seconds; closing the app before it would bring the check-in back.
         try? context.save()

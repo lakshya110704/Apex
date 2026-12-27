@@ -33,6 +33,7 @@
 		5F7E5CCF0BCFD3A7B6BE93D6 /* PlanParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F043DBE8AA651726FF03C0B1 /* PlanParserTests.swift */; };
 		603CEBF58C841032E1EBACAC /* CoachMemoryEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C4D3B41E4AA50F2BADD76A6 /* CoachMemoryEngine.swift */; };
 		60DFDD227EC3C4D469F29336 /* PlanProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8D52FEB424D2B01CA5D484A /* PlanProgress.swift */; };
+		A1D0C0DE00000000000000B1 /* DailyLoop.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000A1 /* DailyLoop.swift */; };
 		6AC9DED04241A97DBD9C9700 /* TennisTrendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE6D8B0A7B62DA05A3D7726 /* TennisTrendsView.swift */; };
 		6EC1D47933214402C55299BF /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = C895330A048082A3D73E7D33 /* Constants.swift */; };
 		6F4A7296E367DA82D0322A38 /* MealCameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AF7EB5E73D55168804ADEB /* MealCameraView.swift */; };
@@ -62,6 +63,7 @@
 		D95A5CDF125DEEB01AFD3699 /* WeeklyReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92A7D4D58B89BC9AD087B01C /* WeeklyReview.swift */; };
 		D98D4BA4808EE49BA74BDA09 /* LogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7405A3F6350EE9CDF1BAE97 /* LogicTests.swift */; };
 		DC3854A49C4C98AA04D74679 /* WeeklyReviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F54434D0542F1C0D9D19071A /* WeeklyReviewTests.swift */; };
+		A1D0C0DE00000000000000B2 /* DailyLoopTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000A2 /* DailyLoopTests.swift */; };
 		DF4BC2F3EDC055D6DAEDE6B0 /* PlanProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4F3549AA2833E7C90D4B9D /* PlanProgressTests.swift */; };
 		E1BED24DAAADF1D6ADA5FE18 /* TennisTrends.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012C8660D2462677B66A69B7 /* TennisTrends.swift */; };
 		E3D9D524ED5087357A65CBF5 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBA7123ECF75EAB39CE9C0BF /* NotificationService.swift */; };
@@ -145,8 +147,10 @@
 		F454D4A5ED49249541497607 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		F51BBE7024EB86B02903D48F /* EveningCheckIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveningCheckIn.swift; sourceTree = "<group>"; };
 		F54434D0542F1C0D9D19071A /* WeeklyReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE00000000000000A2 /* DailyLoopTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyLoopTests.swift; sourceTree = "<group>"; };
 		F7900A4E21BE7541C50343BC /* ApexMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApexMotion.swift; sourceTree = "<group>"; };
 		F8D52FEB424D2B01CA5D484A /* PlanProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanProgress.swift; sourceTree = "<group>"; };
+		A1D0C0DE00000000000000A1 /* DailyLoop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyLoop.swift; sourceTree = "<group>"; };
 		FB279B79196F68170121D471 /* MuscleHeatmapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleHeatmapView.swift; sourceTree = "<group>"; };
 		FC1CC40F7E074D1012E90B6E /* Achievement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Achievement.swift; sourceTree = "<group>"; };
 		FE9F0118318F02A530827C46 /* Project.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Project.swift; sourceTree = "<group>"; };
@@ -237,6 +241,7 @@
 				CB66C179ED54131F01F00AD0 /* MuscleGroupTracker.swift */,
 				B30CCCE9A0DE2EFBA2A75AFB /* PlanParser.swift */,
 				F8D52FEB424D2B01CA5D484A /* PlanProgress.swift */,
+				A1D0C0DE00000000000000A1 /* DailyLoop.swift */,
 				B101DB8C43329BCBAF7B60E8 /* PlanUpdateEngine.swift */,
 				012C8660D2462677B66A69B7 /* TennisTrends.swift */,
 				3E4894E01E9995BD49223FDC /* WeeklyReviewEngine.swift */,
@@ -322,6 +327,7 @@
 				5C4F3549AA2833E7C90D4B9D /* PlanProgressTests.swift */,
 				D2E212EE906FDC5A9FB655B1 /* TennisTrendsTests.swift */,
 				F54434D0542F1C0D9D19071A /* WeeklyReviewTests.swift */,
+				A1D0C0DE00000000000000A2 /* DailyLoopTests.swift */,
 			);
 			path = ApexTests;
 			sourceTree = "<group>";
@@ -460,6 +466,7 @@
 				DF4BC2F3EDC055D6DAEDE6B0 /* PlanProgressTests.swift in Sources */,
 				A12E625B62B723FF77ACBFDD /* TennisTrendsTests.swift in Sources */,
 				DC3854A49C4C98AA04D74679 /* WeeklyReviewTests.swift in Sources */,
+				A1D0C0DE00000000000000B2 /* DailyLoopTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -507,6 +514,7 @@
 				B2F88A2F0AE92D10981B4BB5 /* NutritionView.swift in Sources */,
 				98D62AEA18448E6EA40570B4 /* PlanParser.swift in Sources */,
 				60DFDD227EC3C4D469F29336 /* PlanProgress.swift in Sources */,
+				A1D0C0DE00000000000000B1 /* DailyLoop.swift in Sources */,
 				9A2014EB2857288B206A7661 /* PlanUpdateEngine.swift in Sources */,
 				0B382AE206169D1FDCC67970 /* ProgressView.swift in Sources */,
 				4B0CA6F32FEE78FB0AC1B2C7 /* Project.swift in Sources */,

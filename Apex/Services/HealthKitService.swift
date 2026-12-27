@@ -7,6 +7,8 @@ final class HealthKitService {
 
     var isAuthorized = false
     var healthNotice: String?
+    /// When the numbers below were last read. Nil until the first load finishes.
+    private(set) var lastRefresh: Date?
     var todaySteps: Int = 0
     var todayActiveCalories: Double = 0
     var todayExerciseMinutes: Double = 0
@@ -116,7 +118,10 @@ final class HealthKitService {
             exerciseGoal = s.appleExerciseTimeGoal.doubleValue(for: .minute())
             standGoal   = Int(s.appleStandHoursGoal.doubleValue(for: .count()))
             todayStandHours = Int(s.appleStandHours.doubleValue(for: .count()))
+        } else {
+            todayStandHours = 0   // no summary yet today; don't keep yesterday's
         }
+        lastRefresh = Date()
     }
 
     // MARK: - Steps

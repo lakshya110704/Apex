@@ -13,7 +13,10 @@ struct NutritionView: View {
 
     @State private var showingCamera = false
     @State private var showingTextInput = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedDate = Date()
+    /// The day the picker was last set for, so a new day moves it to today once.
+    @State private var pickerDay = Date()
 
     private var mealsOnDate: [MealEntry] {
         meals.filter { $0.date.isSameDay(as: selectedDate) }
@@ -68,6 +71,11 @@ struct NutritionView: View {
                 }
             }
             .navigationTitle("Nutrition")
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active, !pickerDay.isToday else { return }
+                pickerDay = Date()
+                selectedDate = Date()
+            }
             .sheet(isPresented: $showingCamera) {
                 MealCameraView(claude: claude) { entry in
                     context.insert(entry)

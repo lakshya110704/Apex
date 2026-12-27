@@ -175,7 +175,8 @@ struct FocusTimerCard: View {
             projectCategory: result.category,
             durationMinutes: result.minutes
         )
-        session.endTime = Date()
+        session.startTime = result.start
+        session.endTime = result.end
         context.insert(session)
     }
 
