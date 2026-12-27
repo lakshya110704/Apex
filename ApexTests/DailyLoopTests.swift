@@ -1,0 +1,78 @@
+import XCTest
+@testable import Apex
+
+@MainActor
+final class DailyLoopTests: XCTestCase {
+
+    private func at(day: Int = 10, _ hour: Int, _ minute: Int = 0) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour, minute: minute))!
+    }
+
+    private func makeDefaults() -> UserDefaults {
+        let name = "DailyLoopTests-\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        return UserDefaults(suiteName: name)!
+    }
+
+    // MARK: Check-ins
+
+    func testDueCheckInByTimeOfDay() {
+        XCTAssertNil(DailyLoop.dueCheckIn(morningDone: false, eveningDone: false, now: at(0, 30)))
+        XCTAssertEqual(DailyLoop.dueCheckIn(morningDone: false, eveningDone: false, now: at(4)), .morning)
+        XCTAssertNil(DailyLoop.dueCheckIn(morningDone: true, eveningDone: false, now: at(18, 59)))
+        XCTAssertEqual(DailyLoop.dueCheckIn(morningDone: true, eveningDone: false, now: at(19)), .evening)
+        XCTAssertEqual(DailyLoop.dueCheckIn(morningDone: false, eveningDone: false, now: at(20)), .morning)
+        XCTAssertNil(DailyLoop.dueCheckIn(morningDone: true, eveningDone: true, now: at(20)))
+    }
+
+    func testNeedsRefreshOnANewDayOrWhenOld() {
+        XCTAssertFalse(DailyLoop.needsRefresh(last: nil, now: at(8)))
+        XCTAssertFalse(DailyLoop.needsRefresh(last: at(8), now: at(8, 14)))
+        XCTAssertTrue(DailyLoop.needsRefresh(last: at(8), now: at(8, 15)))
+        XCTAssertTrue(DailyLoop.needsRefresh(last: at(23, 55), now: at(day: 11, 0, 1)))
+    }
+
+    func testPickedProjectsReachTheCoach() {
+        let checkIn = MorningCheckIn.completed(energyLevel: 4, sleepScore: 70, recoveryRating: "High",
+                                               motivation: "", focusProjects: ["Apex", "Thesis"])
+        XCTAssertTrue(checkIn.isComplete)
+        let text = ClaudeService().buildContextMessage(ApexContext(focusProjects: checkIn.focusProjectNames))
+        XCTAssertTrue(text.contains("Apex, Thesis"))
+    }
+
+    // MARK: Focus timer
+
+    func testFocusTimeCountsWhileTheAppIsAsleep() {
+        let timer = FocusTimerService(defaults: makeDefaults())
+        timer.start(projectName: "Apex", category: .startup, now: at(9))
+        timer.refresh(now: at(9, 45))   // no ticks in between, as when the phone is locked
+        XCTAssertEqual(timer.elapsedSeconds, 45 * 60)
+        let result = timer.stop(now: at(9, 50))
+        XCTAssertEqual(result.minutes, 50)
+        XCTAssertEqual(result.start, at(9))
+        XCTAssertEqual(result.end, at(9, 50))
+        XCTAssertFalse(timer.isRunning)
+    }
+
+    func testFocusSessionSurvivesTheAppBeingClosed() {
+        let defaults = makeDefaults()
+        FocusTimerService(defaults: defaults).start(projectName: "Apex", category: .startup, now: at(9))
+
+        let relaunched = FocusTimerService(defaults: defaults)
+        relaunched.restore(now: at(10))
+        XCTAssertTrue(relaunched.isRunning)
+        XCTAssertEqual(relaunched.currentProjectName, "Apex")
+        XCTAssertEqual(relaunched.currentProjectCategory, .startup)
+        XCTAssertEqual(relaunched.stop(now: at(10, 30)).minutes, 90)
+
+        let later = FocusTimerService(defaults: defaults)
+        later.restore(now: at(11))
+        XCTAssertFalse(later.isRunning)
+    }
+
+    func testForgottenFocusSessionIsCutOff() {
+        let timer = FocusTimerService(defaults: makeDefaults())
+        timer.start(projectName: "Apex", category: .startup, now: at(9))
+        XCTAssertEqual(timer.stop(now: at(day: 11, 9)).minutes, 8 * 60)
+    }
+}

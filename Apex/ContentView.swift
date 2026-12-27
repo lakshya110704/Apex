@@ -18,6 +18,8 @@ struct ContentView: View {
     @State private var selectedTab  = 0
     @State private var showMorningCheckIn  = false
     @State private var showEveningCheckIn  = false
+    /// Set once launch has shown its check-in, so becoming active at launch doesn't do it twice.
+    @State private var launched = false
 
     private var todayCheckInDone: Bool {
         checkIns.first.map { $0.date.isToday && $0.isComplete } ?? false
@@ -50,7 +52,10 @@ struct ContentView: View {
         }
         .tint(ApexColor.accent)
         .sensoryFeedback(.selection, trigger: selectedTab)
-        .fullScreenCover(isPresented: $showMorningCheckIn) {
+        .fullScreenCover(isPresented: $showMorningCheckIn, onDismiss: {
+            // Only the evening one can follow; the morning one was just finished.
+            if DailyLoop.dueCheckIn(morningDone: true, eveningDone: todayEveningDone) == .evening { showEveningCheckIn = true }
+        }) {
             MorningCheckInView(healthKit: healthKit, claude: claude)
         }
         .fullScreenCover(isPresented: $showEveningCheckIn) {
@@ -64,19 +69,10 @@ struct ContentView: View {
                 gamification.fetchOrCreateAchievements(context: context)
             }
 
-            // Show morning check-in if not done today
-            if !todayCheckInDone {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    showMorningCheckIn = true
-                }
-            }
-
-            // Show evening check-in after 7pm if not done
-            let hour = Calendar.current.component(.hour, from: Date())
-            if hour >= 19 && !todayEveningDone {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                    showEveningCheckIn = true
-                }
+            focusTimer.restore()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                launched = true
+                showDueCheckIn()
             }
 
             // Heavy condensed large titles
@@ -96,8 +92,38 @@ struct ContentView: View {
             gamification.notifications.scheduleWeeklyReview()
         }
         .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .background, let profile = profiles.first else { return }
-            gamification.notifications.scheduleReminderIfNeeded(profile: profile)
+            switch newPhase {
+            case .active:
+                resume()
+            case .background:
+                if let profile = profiles.first { gamification.notifications.scheduleReminderIfNeeded(profile: profile) }
+            default:
+                break
+            }
+        }
+    }
+
+    /// Apex can stay in memory for days, so coming back has to do what a launch does.
+    private func resume() {
+        focusTimer.refresh()
+        guard launched else { return }
+        showDueCheckIn()
+        guard DailyLoop.needsRefresh(last: healthKit.lastRefresh) else { return }
+        Task {
+            await healthKit.fetchAllTodayData()
+            await calendar.fetchTodayEvents()
+            if let username = profiles.first?.githubUsername, !username.isEmpty {
+                await github.fetchActivity(username: username)
+            }
+        }
+    }
+
+    private func showDueCheckIn() {
+        guard !showMorningCheckIn, !showEveningCheckIn else { return }
+        switch DailyLoop.dueCheckIn(morningDone: todayCheckInDone, eveningDone: todayEveningDone) {
+        case .morning: showMorningCheckIn = true
+        case .evening: showEveningCheckIn = true
+        case nil:      break
         }
     }
 }

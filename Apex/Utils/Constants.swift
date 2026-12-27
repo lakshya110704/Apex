@@ -98,6 +98,9 @@ enum UserDefaultsKeys {
     static let aiConsent     = "apex_ai_consent"
     static let aiProvider    = "apex_ai_provider"
     static let demoMode      = "apex_demo_mode"
+    static let focusProject  = "apex_focus_project"
+    static let focusCategory = "apex_focus_category"
+    static let focusStart    = "apex_focus_start"
 }
 
 // MARK: - Achievement IDs

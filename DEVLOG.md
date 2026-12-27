@@ -436,6 +436,27 @@ The finished check-in is now saved right away. It used to wait for SwiftData's a
 
 ---
 
+## Session 17 - Daily loop fixes
+
+### What
+- **Coming back on a new day works like a launch.** The check-in and the Health, calendar and GitHub refresh only ran at launch, so an app left in memory overnight showed yesterday's sleep and no check-in. Now they run whenever Apex comes back to the screen (the refresh at most every 15 minutes, or at once on a new day). Nutrition moves to today too.
+- **The projects you pick in the check-in are saved to it.** They were dropped, so the daily plan and the coach never saw your focus.
+- **Focus time counts while the phone is locked.** The timer counted ticks, which iOS stops in the background. It now measures from the start time, and a session survives iOS closing the app. A session left running is cut off at 8 hours.
+
+### Also changed
+- No morning check-in before 4am, so opening Apex after midnight doesn't use up the new day's.
+- When both check-ins are due, the evening one follows the morning one instead of racing it.
+- Stand hours go back to 0 on a new day until Health has a summary.
+- The start time of a focus session is when it started, not when it was stopped.
+
+### Tests
+6 new tests in `DailyLoopTests`. 116 of 116 pass on an iOS 27.2 simulator (ad-hoc signed).
+
+### Seen on screen
+Fresh install on the simulator: a project picked in the check-in was in the saved row. A focus session kept the right time through 2 minutes in Settings, and through closing and reopening the app. Not seen: the check-in and refresh after a real night, real Health data, and the evening check-in following the morning one.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills
