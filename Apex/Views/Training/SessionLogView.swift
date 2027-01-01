@@ -118,7 +118,11 @@ struct SessionLogView: View {
         var parts: [String] = []
         if let target = exercise.target { parts.append(target) }
         if exercise.takesWeight { parts.append(exercise.perHand ? "kg per hand" : "kg") }
-        if exercise.bodyweight { parts.append("bodyweight") }
+        switch exercise.kind {
+        case .reps, .seconds: if exercise.bodyweight { parts.append("bodyweight") }
+        case .rounds:         if exercise.target == nil { parts.append("rounds") }
+        case .minutes:        if exercise.target == nil { parts.append("minutes") }
+        }
         if exercise.perSide { parts.append("each side") }
         return parts.joined(separator: " · ")
     }

@@ -582,7 +582,8 @@ struct WorkoutsView: View {
                             .foregroundStyle(ApexColor.textSecondary)
                     }
                 }
-                Text("\(workout.durationFormatted) · \(workout.date.dayAndMonth)")
+                // History from the training plan has no duration.
+                Text(workout.durationMinutes > 0 ? "\(workout.durationFormatted) · \(workout.date.dayAndMonth)" : workout.date.dayAndMonth)
                     .font(.caption)
                     .foregroundStyle(ApexColor.textSecondary)
 
@@ -602,7 +603,7 @@ struct WorkoutsView: View {
                         .font(.caption.bold())
                         .foregroundStyle(ApexColor.danger)
                 }
-                XPBadge(amount: workout.xpEarned)
+                if workout.xpEarned > 0 { XPBadge(amount: workout.xpEarned) }
             }
         }
         .padding(14)

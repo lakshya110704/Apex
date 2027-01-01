@@ -265,6 +265,7 @@ struct GymWorkoutView: View {
         if let profile, session.xpEarned == 0 {
             gamification.processWorkout(session, profile: profile, context: context)
         }
+        try? context.save()  // autosave alone lost the session when the app was killed soon after
         dismiss()
     }
 }

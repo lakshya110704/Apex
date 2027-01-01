@@ -25,8 +25,8 @@ struct TrainingCard: View {
                     todayCard(session)
                 } else if let next = plan.nextSession(after: now) {
                     card(title: next.name,
-                         label: "Next: \(next.date.formatted(.dateTime.weekday(.abbreviated).day().month()))",
-                         detail: plan.restNote(on: now) ?? "No gym today") {
+                         label: "\(isDone(next) ? "Done early" : "Next"): \(next.date.formatted(.dateTime.weekday(.abbreviated).day().month()))",
+                         detail: plan.restNote(on: now).map { "Today: \($0)" } ?? "No gym today") {
                         if !isDone(next) {
                             Button("Start early") { start(next) }
                                 .font(.subheadline.bold())

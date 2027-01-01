@@ -10,9 +10,9 @@ enum TrainingSetup {
 
     @MainActor
     static func applyIfNeeded(_ plan: TrainingPlan, profile: UserProfile, context: ModelContext,
-                              defaults: UserDefaults = .standard) {
+                              defaults: UserDefaults = .standard, now: Date = Date()) {
         applyTargets(plan, profile: profile, defaults: defaults)
-        applySchedule(plan, context: context, defaults: defaults)
+        applySchedule(plan, context: context, defaults: defaults, now: now)
         applyHistory(plan, context: context, defaults: defaults)
         try? context.save()
     }
@@ -25,14 +25,14 @@ enum TrainingSetup {
     }
 
     /// Adds the plan's days to the weekly schedule. Days already there are left as they are.
-    private static func applySchedule(_ plan: TrainingPlan, context: ModelContext, defaults: UserDefaults) {
+    private static func applySchedule(_ plan: TrainingPlan, context: ModelContext, defaults: UserDefaults, now: Date) {
         guard let items = plan.schedule, !defaults.bool(forKey: scheduleKey) else { return }
         let existing = (try? context.fetch(FetchDescriptor<WorkoutScheduleEntry>())) ?? []
         for item in items {
             guard let type = WorkoutType(rawValue: item.type),
                   !existing.contains(where: { $0.dayOfWeek == item.weekday && $0.workoutType == type }) else { continue }
             context.insert(WorkoutScheduleEntry(dayOfWeek: item.weekday, workoutType: type, startMinutes: item.minutes,
-                                                startsOn: item.startsOn.flatMap { TrainingPlan.date($0) }))
+                                                startsOn: item.startsOn.flatMap { TrainingPlan.date($0) } ?? now))
         }
         defaults.set(true, forKey: scheduleKey)
     }

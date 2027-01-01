@@ -290,6 +290,7 @@ struct TennisLogView: View {
         if let profile, session.xpEarned == 0 {
             gamification.processWorkout(session, profile: profile, context: context)
         }
+        try? context.save()
         dismiss()
     }
 }

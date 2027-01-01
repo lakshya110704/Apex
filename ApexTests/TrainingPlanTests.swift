@@ -138,6 +138,9 @@ final class TrainingSetupTests: XCTestCase {
         XCTAssertEqual(profile.customCalorieTarget, 1900)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<WorkoutSession>()), 1)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<WorkoutScheduleEntry>()), 2)
+        let lastWeek = Date().addingTimeInterval(-7 * 86_400)
+        XCTAssertFalse(try context.fetch(FetchDescriptor<WorkoutScheduleEntry>()).contains { $0.isActive(on: lastWeek) },
+                       "days before the plan arrived are not missed sessions")
 
         let history = try context.fetch(FetchDescriptor<WorkoutSession>())
         XCTAssertEqual(TrainingSetup.lastWeights(from: history)["press"], 17.5)
