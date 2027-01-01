@@ -66,17 +66,20 @@ enum WeightCoach {
 
     static func lift(_ planned: TrainingPlan.Exercise, past: [Progression.Past]) -> Lift? {
         let step = planned.stepKg ?? Progression.defaultStepKg
-        guard let rule = Progression.next(history: past, reps: planned.reps, stepKg: step),
+        let assisted = Progression.isAssisted(planned.name)
+        guard let rule = Progression.next(history: past, reps: planned.reps, stepKg: step, assisted: assisted),
               let index = past.firstIndex(where: { $0.log.workingKg != nil }),
               let current = past[index].log.workingKg else { return nil }
 
-        // Going up has to be earned under the rules. Holding, or up to two steps down, is always allowed.
-        let options = [current - 2 * step, current - step, current, rule.weightKg]
+        // Getting harder has to be earned under the rules. Holding, or up to two steps easier, is always allowed.
+        let easier = assisted ? step : -step
+        let options = [current + 2 * easier, current + easier, current, rule.weightKg]
         let choices = Array(Set(options.filter { $0 > 0 })).sorted()
 
         var target = "\(max(planned.sets, 1)) x \(planned.reps) \(planned.kind == .seconds ? "sec" : "reps")"
         if planned.perHand == true { target += ", weight per hand" }
         if planned.perSide == true { target += ", each side" }
+        if assisted { target += ". Assisted machine: the kg is help, so fewer kg is harder and more kg is easier" }
         let latest = past[index]
         return Lift(name: planned.name, target: target, past: past, rule: rule, choices: choices,
                     basis: "\(TrainingPlan.dayString(latest.date))|\(latest.log.summary)|\(latest.log.effort?.rawValue ?? "")")
@@ -86,6 +89,8 @@ enum WeightCoach {
 
     static let systemPrompt = """
     You are an experienced strength coach who also trains tennis players. Choose the working weight for each lift in today's session.
+
+    On an assisted machine "go up" means less help and "drop" means more help.
 
     For each lift, pick exactly one number from its "Choose from" list. Use the whole picture, not only the last set:
     - Reps hit with effort Easy or Right: usually go up when a higher weight is offered.
