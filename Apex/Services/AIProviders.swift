@@ -113,6 +113,20 @@ enum AIProvider: String, CaseIterable, Identifiable {
         }
     }
 
+    /// A better model for choosing weights than the one picked in Settings. Nil uses the Settings model.
+    var weightsModel: String? {
+        switch self {
+        case .gemini:         return "gemini-3.8-flash"
+        case .anthropic:      return "claude-opus-5-6"
+        case .openai, .local: return nil
+        }
+    }
+
+    /// Who picks the weights: Claude when it has a key and sharing is on, whichever provider the coach uses.
+    static func forWeights(selected: AIProvider, claudeReady: Bool) -> AIProvider {
+        claudeReady ? .anthropic : selected
+    }
+
     var keyPlaceholder: String {
         switch self {
         case .gemini:    return "AIza..."

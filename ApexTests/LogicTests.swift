@@ -163,6 +163,9 @@ final class LogicTests: XCTestCase {
 
     func testGeminiCallIsBlockedWithoutConsent() async {
         let ai = ClaudeService()
+        let wasDemo = ai.demoMode
+        defer { ai.setDemoMode(wasDemo) }
+        ai.setDemoMode(false)
         let oldProvider = ai.provider
         ai.setProvider(.gemini)
         let oldKey = ai.apiKey, oldConsent = ai.aiConsentGiven
@@ -438,6 +441,9 @@ final class LogicTests: XCTestCase {
 
     func testMissingKeyAndConsentErrorsNameTheProvider() async {
         let ai = ClaudeService()
+        let wasDemo = ai.demoMode
+        defer { ai.setDemoMode(wasDemo) }
+        ai.setDemoMode(false)
         let oldProvider = ai.provider, oldKey = ai.apiKey(for: .openai), oldConsent = ai.consent(for: .openai)
         defer { ai.setAPIKey(oldKey, for: .openai); ai.setConsent(oldConsent, for: .openai); ai.setProvider(oldProvider) }
         ai.setProvider(.openai)
@@ -903,32 +909,48 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(AIProvider.local.parseModels(Data("nope".utf8)).isEmpty)
     }
 
-    func testGitHubActivityCountsTodayAndNamesErrors() throws {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
-        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-07T18:00:00Z"))
-        let body = Data(#"""
-        [
-          {"type":"PushEvent","created_at":"2026-12-07T09:00:00Z","repo":{"name":"me/apex"},"payload":{"commits":[{},{}]}},
-          {"type":"PushEvent","created_at":"2026-12-07T10:00:00Z","repo":{"name":"me/apex"},"payload":{"push_id":1}},
-          {"type":"PushEvent","created_at":"2026-12-07T11:00:00Z","repo":{"name":"me/site"},"payload":{"size":3}},
-          {"type":"WatchEvent","created_at":"2026-12-07T12:00:00Z","repo":{"name":"me/x"}},
-          {"type":"PushEvent","created_at":"2026-12-06T23:00:00Z","repo":{"name":"me/old"},"payload":{"commits":[{}]}}
-        ]
-        """#.utf8)
-        let activity = try GitHubService.activity(status: 200, body: body, now: now, calendar: utc).get()
-        XCTAssertEqual(activity, .init(commits: 6, repos: ["apex", "site"]), "a push without a commit list counts as one")
+    func testGitHubSignInLinkAndCallback() {
+        // The example pair from RFC 7636, appendix B.
+        XCTAssertEqual(GitHubAuth.challenge(for: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+                       "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        let url = GitHubAuth.authorizeURL(clientID: "Iv1.test", state: "abc", challenge: "xyz").absoluteString
+        XCTAssertTrue(url.hasPrefix("https://github.com/login/oauth/authorize?client_id=Iv1.test"))
+        XCTAssertTrue(url.contains("code_challenge_method=S256"))
+        XCTAssertFalse(url.contains("secret"))
 
-        func error(_ status: Int, _ body: String = "{}") -> GitHubService.FetchError? {
-            if case .failure(let e) = GitHubService.activity(status: status, body: Data(body.utf8)) { return e }
-            return nil
+        func read(_ query: String) -> Result<String, GitHubAuth.AuthError> {
+            GitHubAuth.code(from: URL(string: "apex://github-callback?\(query)")!, state: "abc")
         }
-        XCTAssertEqual(error(404), .notFound)
-        XCTAssertEqual(error(403), .rateLimited)
-        XCTAssertEqual(error(429), .rateLimited)
-        XCTAssertEqual(error(500), .unexpected(500))
-        XCTAssertEqual(error(200, "not json"), .unexpected(200))
-        XCTAssertEqual(GitHubService.FetchError.notFound.message, "GitHub has no user with that name.")
+        XCTAssertEqual(read("code=123&state=abc"), .success("123"))
+        XCTAssertEqual(read("code=123&state=other"), .failure(.badCallback))
+        XCTAssertEqual(read("error=access_denied&state=abc"), .failure(.cancelled))
+        XCTAssertEqual(read("state=abc"), .failure(.badCallback))
+    }
+
+    func testGitHubTokenAnswersAndExpiry() throws {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let body = Data(#"{"access_token":"a","refresh_token":"r","expires_in":28800}"#.utf8)
+        let token = try XCTUnwrap(GitHubAuth.token(from: body, now: now))
+        XCTAssertEqual(token.refresh, "r")
+        XCTAssertFalse(token.isExpired(now: now))
+        XCTAssertTrue(token.isExpired(now: now.addingTimeInterval(28800)))
+        XCTAssertNil(GitHubAuth.token(from: Data(#"{"error":"bad_verification_code"}"#.utf8)))
+    }
+
+    func testGitHubCountsEachCommitOnceAndNamesErrors() {
+        let activity = GitHubService.activity([("apex", "1"), ("apex", "2"), ("apex", "1"), ("site", "3")])
+        XCTAssertEqual(activity, .init(commits: 3, repos: ["apex", "site"]))
+
+        let repos = [GitHubService.Repo(name: "old", full_name: "me/old", pushed_at: "1969-12-31T00:00:00Z"),
+                     GitHubService.Repo(name: "new", full_name: "me/new", pushed_at: "1970-01-02T00:00:00Z"),
+                     GitHubService.Repo(name: "empty", full_name: "me/empty", pushed_at: nil)]
+        XCTAssertEqual(GitHubService.pushed(repos, since: Date(timeIntervalSince1970: 0)).map(\.name), ["new"])
+
+        XCTAssertNil(GitHubService.error(status: 200, remaining: "10"))
+        XCTAssertEqual(GitHubService.error(status: 401, remaining: nil), .signedOut)
+        XCTAssertEqual(GitHubService.error(status: 403, remaining: "0"), .rateLimited)
+        XCTAssertEqual(GitHubService.error(status: 403, remaining: "10"), .unexpected(403))
+        XCTAssertEqual(GitHubService.error(status: 429, remaining: nil), .rateLimited)
     }
 
     // MARK: - Demo mode

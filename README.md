@@ -12,7 +12,7 @@ A native iOS app that combines Apple Watch health data, workout and meal logging
 | **Progress** | A level hero, a 14-day strip of days you logged something, tiles for the workout streak, meal streak, achievements and the "Muscles Worked" heatmap, then all-time stats and a workout type breakdown |
 | **Coach** | A "Today's call" readiness card (No Data until there is a sleep or HRV reading, then Full Send, Measured, Recovery or Rest Day, with kcal and protein left), suggested questions as chips above the input, and a chat whose system prompt tells the AI to answer from your numbers (calories and protein left, HRV vs 7-day average, sleep). The coach remembers your goals, notes and earlier chats; see and edit them in Coach Memory (brain button) |
 
-Also: morning and evening check-ins, XP for logging, a local notification at 8pm when a streak is at risk or nothing is logged, GitHub commits for today (public events API, username set in Settings).
+Also: morning and evening check-ins, XP for logging, a local notification at 8pm when a streak is at risk or nothing is logged, GitHub commits for today (sign in with GitHub in Settings; needs a GitHub App and `private/GitHub.json` with its `clientID` and `clientSecret`).
 
 ## Screenshots
 

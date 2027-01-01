@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var calendar     = CalendarService()
     @State private var github       = GitHubService()
     @State private var focusTimer   = FocusTimerService()
+    @State private var weightPicker = WeightPicker()
     @State private var selectedTab  = 0
     @State private var showMorningCheckIn  = false
     @State private var showEveningCheckIn  = false
@@ -31,11 +32,11 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            TodayView(healthKit: healthKit, claude: claude, gamification: gamification, calendar: calendar, github: github, focusTimer: focusTimer, selectedTab: $selectedTab)
+            TodayView(healthKit: healthKit, claude: claude, gamification: gamification, calendar: calendar, github: github, focusTimer: focusTimer, weightPicker: weightPicker, selectedTab: $selectedTab)
                 .tabItem { Label("Today",    systemImage: "sun.max.fill") }
                 .tag(0)
 
-            WorkoutsView(gamification: gamification, healthKit: healthKit)
+            WorkoutsView(gamification: gamification, healthKit: healthKit, claude: claude, weightPicker: weightPicker)
                 .tabItem { Label("Workouts", systemImage: "dumbbell.fill") }
                 .tag(1)
 
@@ -54,6 +55,7 @@ struct ContentView: View {
         .tint(ApexColor.accent)
         .sensoryFeedback(.selection, trigger: selectedTab)
         .fullScreenCover(isPresented: $showMorningCheckIn, onDismiss: {
+            pickWeights()
             // Only the evening one can follow; the morning one was just finished.
             if DailyLoop.dueCheckIn(morningDone: true, eveningDone: todayEveningDone) == .evening { showEveningCheckIn = true }
         }) {
@@ -99,7 +101,10 @@ struct ContentView: View {
             await gamification.notifications.requestAuthorization()
             gamification.notifications.scheduleWeeklyReview()
         }
-        .onChange(of: healthKit.lastRefresh) { matchWatchWorkouts() }
+        .onChange(of: healthKit.lastRefresh) {
+            matchWatchWorkouts()
+            pickWeights()
+        }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
@@ -123,9 +128,7 @@ struct ContentView: View {
         Task {
             await healthKit.fetchAllTodayData()
             await calendar.fetchTodayEvents()
-            if let username = profiles.first?.githubUsername, !username.isEmpty {
-                await github.fetchActivity(username: username)
-            }
+            await github.refresh()
         }
     }
 
@@ -148,6 +151,16 @@ struct ContentView: View {
             gamification.updateWorkoutStreak(profile: profile, context: context)
             try? context.save()
         }
+    }
+
+    /// On a gym day, gets the weights as soon as last night's sleep and the check-in are in.
+    private func pickWeights() {
+        let checkInDue = DailyLoop.dueCheckIn(morningDone: todayCheckInDone, eveningDone: true) == .morning
+        guard healthKit.lastRefresh != nil, !showMorningCheckIn, !checkInDue, WorkoutDraftStore.load() == nil,
+              let session = TrainingPlan.bundled?.session(on: Date(), changes: .load()) else { return }
+        let done = (try? context.fetch(FetchDescriptor<WorkoutSession>()))?.contains { $0.planKey == session.key } ?? false
+        guard !done else { return }
+        Task { await weightPicker.prepare(session, claude: claude, healthKit: healthKit, context: context) }
     }
 
     /// Nothing planned today, so the streak is not at risk.

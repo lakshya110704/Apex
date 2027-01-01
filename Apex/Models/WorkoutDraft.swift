@@ -29,6 +29,8 @@ struct DraftExercise: Codable, Equatable, Identifiable {
     /// What was done the last time, and why today's weight is what it is.
     var lastTime: String?
     var weightReason: String?
+    /// How it felt, tapped once its sets are done.
+    var effort: SetLog.Effort?
 
     var takesWeight: Bool { !bodyweight && (kind == .reps || kind == .seconds) }
 }
@@ -46,9 +48,10 @@ struct WorkoutDraft: Codable, Equatable {
     var doneSets: Int { exercises.reduce(0) { $0 + $1.sets.filter(\.done).count } }
     var totalSets: Int { exercises.reduce(0) { $0 + $1.sets.count } }
 
-    /// Fills in a planned session. A weight the plan fixes for the date comes first, then the next
-    /// weight worked out from `history` (newest first), then the plan's starting weight.
-    static func start(_ session: TrainingPlan.Session, history: [WorkoutSession] = [], now: Date = Date()) -> WorkoutDraft {
+    /// Fills in a planned session. A weight the plan fixes for the date comes first, then the AI's pick or,
+    /// without one, the next weight worked out from `history` (newest first), then the plan's starting weight.
+    static func start(_ session: TrainingPlan.Session, history: [WorkoutSession] = [],
+                      picks: WeightCoach.Picks? = nil, now: Date = Date()) -> WorkoutDraft {
         let exercises = session.exercises.map { planned -> DraftExercise in
             let kind = planned.kind ?? .reps
             var exercise = DraftExercise(
@@ -77,7 +80,8 @@ struct WorkoutDraft: Codable, Equatable {
                 if let dated = session.datedWeights[planned.name] {
                     weight = dated
                     exercise.weightReason = "Set by your plan for today"
-                } else if let next = Progression.next(history: past, reps: planned.reps, stepKg: exercise.stepKg) {
+                } else if let lift = WeightCoach.lift(planned, past: past) {
+                    let next = WeightCoach.decide(lift, picks: picks, sessionKey: session.key)
                     weight = next.weightKg
                     exercise.weightReason = next.reason
                 } else {
@@ -131,7 +135,8 @@ struct WorkoutDraft: Codable, Equatable {
             let (exercise, done) = item
             let log = SetLog(kind: exercise.kind, perHand: exercise.perHand, perSide: exercise.perSide,
                              sets: done.map { SetLog.Item(reps: $0.reps, weightKg: $0.weightKg) },
-                             targetReps: exercise.targetReps, targetSets: exercise.targetSets)
+                             targetReps: exercise.targetReps, targetSets: exercise.targetSets,
+                             effort: exercise.effort)
             let gym = GymExercise.logged(name: exercise.name, muscle: exercise.muscle, log: log, order: index)
             context.insert(gym)
             return gym

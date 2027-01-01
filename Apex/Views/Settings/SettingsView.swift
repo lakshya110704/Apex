@@ -20,7 +20,6 @@ struct SettingsView: View {
     @State private var foundModels: [String] = []
     @State private var isFindingModels = false
     @State private var modelsError: String?
-    @State private var githubText = ""
     @State private var calorieTargetText = ""
     @State private var proteinTargetText = ""
     @State private var showAPIKey = false
@@ -50,31 +49,44 @@ struct SettingsView: View {
                                 .onSubmit { saveName() }
                         }
                         .listRowBackground(ApexColor.cardBg)
-
-                        HStack {
-                            Label("GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
-                                .foregroundStyle(ApexColor.textSecondary)
-                            Spacer()
-                            TextField("username", text: $githubText)
-                                .multilineTextAlignment(.trailing)
-                                .foregroundStyle(ApexColor.textPrimary)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-                                .onSubmit { saveGitHub() }
-                        }
-                        .listRowBackground(ApexColor.cardBg)
                     } header: {
                         Text("Profile").foregroundStyle(ApexColor.textSecondary)
+                    }
+
+                    // GitHub
+                    Section {
+                        if github.isSignedIn {
+                            HStack {
+                                Label(github.login ?? "Signed in", systemImage: "chevron.left.forwardslash.chevron.right")
+                                    .foregroundStyle(ApexColor.textPrimary)
+                                Spacer()
+                                Button("Sign out", role: .destructive) { github.signOut() }
+                                    .buttonStyle(.borderless)
+                            }
+                            .listRowBackground(ApexColor.cardBg)
+                        } else {
+                            Button {
+                                Task { await github.signIn() }
+                            } label: {
+                                Label("Sign in with GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
+                            }
+                            .disabled(github.config == nil)
+                            .listRowBackground(ApexColor.cardBg)
+                        }
+                    } header: {
+                        Text("GitHub").foregroundStyle(ApexColor.textSecondary)
                     } footer: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("GitHub username pulls today's commit activity into your AI coach context.")
+                            Text(github.config == nil
+                                 ? "GitHub sign-in isn't set up in this build."
+                                 : "Today's commits go into your AI coach context. Apex can only read.")
                                 .foregroundStyle(ApexColor.textSecondary)
                             if github.isLoading {
                                 Text("Checking GitHub...").foregroundStyle(ApexColor.textSecondary)
                             } else if let error = github.lastError {
                                 Label(error, systemImage: "exclamationmark.triangle.fill")
                                     .foregroundStyle(ApexColor.warning)
-                            } else if github.lastFetched != nil {
+                            } else if github.isSignedIn, github.lastFetched != nil {
                                 Label("\(github.todayCommits) commit\(github.todayCommits == 1 ? "" : "s") today", systemImage: "checkmark.circle.fill")
                                     .foregroundStyle(ApexColor.success)
                             }
@@ -167,7 +179,6 @@ struct SettingsView: View {
             .onAppear {
                 nameText = profile?.name ?? ""
                 loadProviderFields()
-                githubText = profile?.githubUsername ?? ""
                 calorieTargetText = (profile?.customCalorieTarget ?? 0) > 0 ? "\(profile?.customCalorieTarget ?? 0)" : ""
                 proteinTargetText = (profile?.customProteinTarget ?? 0) > 0 ? "\(profile?.customProteinTarget ?? 0)" : ""
                 localHostText = claude.localAIHost
@@ -224,19 +235,6 @@ struct SettingsView: View {
         let digits = text.filter(\.isNumber)
         guard let value = Int(digits), range.contains(value) else { return 0 }
         return value
-    }
-
-    private func saveGitHub() {
-        if let profile {
-            profile.githubUsername = githubText.trimmingCharacters(in: .whitespacesAndNewlines)
-            let name = profile.githubUsername
-            if name.isEmpty {
-                github.lastError = nil
-                github.lastFetched = nil
-            } else {
-                Task { await github.fetchActivity(username: name) }
-            }
-        }
     }
 
     private func choose(_ provider: AIProvider) {
@@ -478,6 +476,10 @@ struct SettingsView: View {
             Text("\(provider.displayName) key").foregroundStyle(ApexColor.textSecondary)
         } footer: {
             Text("When sharing is on, your health and activity summary, calendar event titles, meal photos and chat messages are sent to \(provider.company) using your own key. Off by default. The key is stored in this device's Keychain.")
+                .foregroundStyle(ApexColor.textSecondary)
+            Text(provider == .anthropic
+                 ? "Claude also picks your gym weights while its key is saved and sharing is on, even when another provider is selected. It gets your recent sets, training plan, goals and notes, sleep, recovery, body weight and tennis."
+                 : "For gym weights, your recent sets, training plan, goals and notes, sleep, recovery, body weight and tennis are sent too. Claude picks them instead if it has a key here and sharing is on.")
                 .foregroundStyle(ApexColor.textSecondary)
         }
     }

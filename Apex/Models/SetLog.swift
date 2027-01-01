@@ -7,6 +7,13 @@ struct SetLog: Codable, Equatable {
         var weightKg: Double?
     }
 
+    /// How the exercise felt, tapped after its last set.
+    enum Effort: String, Codable, CaseIterable {
+        case easy, right, hard
+
+        var label: String { self == .right ? "about right" : rawValue }
+    }
+
     var kind: TrainingPlan.Kind
     var perHand: Bool
     var perSide: Bool
@@ -14,6 +21,8 @@ struct SetLog: Codable, Equatable {
     /// What was planned, used to tell whether every rep was hit. Nil for older logs.
     var targetReps: Int?
     var targetSets: Int?
+    /// Nil when it was not tapped, and for older logs.
+    var effort: Effort?
 
     /// Weight moved. Both dumbbells and both sides count.
     var volumeKg: Double {
