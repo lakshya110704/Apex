@@ -20,6 +20,7 @@ struct TodayView: View {
     var calendar: CalendarService
     var github: GitHubService
     var focusTimer: FocusTimerService
+    var weightPicker: WeightPicker
     @Binding var selectedTab: Int
 
     @State private var isGeneratingPlan = false
@@ -85,7 +86,7 @@ struct TodayView: View {
                         planHero
                             .padding(.horizontal)
 
-                        TrainingCard(gamification: gamification)
+                        TrainingCard(gamification: gamification, claude: claude, healthKit: healthKit, weightPicker: weightPicker)
                             .padding(.horizontal)
 
                         if showWeeklyReviewBanner {

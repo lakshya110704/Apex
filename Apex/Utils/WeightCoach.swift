@@ -28,6 +28,8 @@ enum WeightCoach {
     struct Picks: Codable, Equatable {
         var sessionKey: String
         var byExercise: [String: Pick]
+        /// What else the choice rested on, from `situation`.
+        var situation = ""
     }
 
     struct Body: Equatable {
@@ -208,12 +210,17 @@ enum WeightCoach {
         return Progression.Suggestion(weightKg: lift.rule.weightKg, reason: "Plan's rule: \(lift.rule.reason)")
     }
 
-    /// True when any lift still has no current pick.
-    static func needsPicks(_ lifts: [Lift], picks: Picks?, sessionKey: String) -> Bool {
-        lifts.contains { lift in
-            guard let picks, picks.sessionKey == sessionKey else { return true }
-            return picks.byExercise[lift.name]?.basis != lift.basis
-        }
+    /// True when any lift still has no current pick, or your energy, notes or tournament changed since.
+    static func needsPicks(_ lifts: [Lift], picks: Picks?, sessionKey: String, situation: String = "") -> Bool {
+        guard !lifts.isEmpty else { return false }
+        guard let picks, picks.sessionKey == sessionKey, picks.situation == situation else { return true }
+        return lifts.contains { picks.byExercise[$0.name]?.basis != $0.basis }
+    }
+
+    /// Things that can change during the day and should make the AI choose again, such as a note about a sore shoulder.
+    static func situation(energy: Int, memories: [CoachMemoryEngine.Item], tournament: String?, on date: Date) -> String {
+        let notes = memories.filter { $0.isActive(on: date) }.map(\.text).sorted()
+        return (["\(energy)", tournament ?? ""] + notes).joined(separator: "|")
     }
 }
 

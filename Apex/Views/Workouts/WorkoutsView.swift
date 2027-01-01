@@ -9,6 +9,8 @@ struct WorkoutsView: View {
 
     var gamification: GamificationService
     var healthKit: HealthKitService
+    var claude: ClaudeService
+    var weightPicker: WeightPicker
     @Query private var profiles: [UserProfile]
     @AppStorage(PlanChanges.key) private var changesData = Data()
     private var profile: UserProfile? { profiles.first }
@@ -41,7 +43,7 @@ struct WorkoutsView: View {
                                 .padding(.horizontal)
                         }
 
-                        TrainingCard(gamification: gamification)
+                        TrainingCard(gamification: gamification, claude: claude, healthKit: healthKit, weightPicker: weightPicker)
                             .padding(.horizontal)
 
                         // The week at a glance

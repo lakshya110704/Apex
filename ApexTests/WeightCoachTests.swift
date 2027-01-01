@@ -1,3 +1,4 @@
+import SwiftData
 import XCTest
 @testable import Apex
 
@@ -108,5 +109,49 @@ final class WeightCoachTests: XCTestCase {
     func testOlderLogsWithNoEffortStillOpen() throws {
         let old = #"{"kind":"reps","perHand":false,"perSide":false,"sets":[{"reps":10,"weightKg":20}]}"#
         XCTAssertNil(try JSONDecoder().decode(SetLog.self, from: Data(old.utf8)).effort)
+    }
+
+    func testClaudePicksTheWeightsOnceItIsSetUp() {
+        XCTAssertEqual(AIProvider.forWeights(selected: .gemini, claudeReady: true), .anthropic)
+        XCTAssertEqual(AIProvider.forWeights(selected: .gemini, claudeReady: false), .gemini)
+        XCTAssertEqual(AIProvider.anthropic.weightsModel, "claude-opus-5-6")
+    }
+
+    func testANewNoteOrEnergyAsksAgain() throws {
+        let lifts = [try lift([hit()])]
+        let day = TrainingPlan.date("2030-03-12")!
+        func situation(_ energy: Int, _ notes: [String]) -> String {
+            WeightCoach.situation(energy: energy, memories: notes.map { .init(kind: .note, text: $0) }, tournament: nil, on: day)
+        }
+        let picks = WeightCoach.Picks(sessionKey: "k", byExercise: [
+            "Row": .init(weightKg: 20, reason: "Hold", basis: lifts[0].basis)], situation: situation(3, []))
+        XCTAssertFalse(WeightCoach.needsPicks(lifts, picks: picks, sessionKey: "k", situation: situation(3, [])))
+        XCTAssertTrue(WeightCoach.needsPicks(lifts, picks: picks, sessionKey: "k", situation: situation(3, ["Sore shoulder"])))
+        XCTAssertTrue(WeightCoach.needsPicks(lifts, picks: picks, sessionKey: "k", situation: situation(1, [])))
+        XCTAssertFalse(WeightCoach.needsPicks([], picks: nil, sessionKey: "k"), "nothing to choose")
+    }
+
+    func testStartUsesThePickAndKeepsTheEffort() throws {
+        let session = TrainingPlan.Session(key: "k", date: Date(), templateID: "a", name: "A", note: nil,
+                                           exercises: [row], datedWeights: [:])
+        let container = try ModelContainer(for: WorkoutSession.self, GymExercise.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(container)
+        let old = WorkoutSession(type: .gym)
+        context.insert(old)
+        old.gymExercises = [GymExercise.logged(name: "Row", muscle: .back, log: hit().log, order: 0)]
+
+        let now = try XCTUnwrap(WeightCoach.lifts(for: session, history: [old]).first)
+        let picks = WeightCoach.Picks(sessionKey: "k", byExercise: [
+            "Row": .init(weightKg: 20, reason: "Match tomorrow", basis: now.basis)])
+        var draft = WorkoutDraft.start(session, history: [old], picks: picks)
+        XCTAssertEqual(draft.exercises[0].sets[0].weightKg, 20)
+        XCTAssertEqual(draft.exercises[0].weightReason, "AI: Match tomorrow")
+        XCTAssertEqual(WorkoutDraft.start(session, history: [old]).exercises[0].sets[0].weightKg, 22.5)
+
+        draft.exercises[0].sets[0].done = true
+        draft.exercises[0].effort = .hard
+        let saved = try XCTUnwrap(draft.makeSession(in: context))
+        XCTAssertEqual(saved.gymExercises.first?.setLog?.effort, .hard)
     }
 }

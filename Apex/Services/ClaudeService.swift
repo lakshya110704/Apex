@@ -341,17 +341,31 @@ final class ClaudeService {
 
     // MARK: - Next weights
 
+    var weightsProvider: AIProvider {
+        AIProvider.forWeights(selected: provider,
+                              claudeReady: !apiKey(for: .anthropic).isEmpty && consent(for: .anthropic))
+    }
+
+    /// False means the plan's rules set the weights.
+    var canPickWeights: Bool {
+        let target = weightsProvider
+        guard !demoMode else { return false }
+        return target.isCloud ? !apiKey(for: target).isEmpty && consent(for: target) : isLocalAIAvailable
+    }
+
     /// `data` is `WeightCoach.dataBlock`; the reply is read with `WeightCoach.parse`. Runs in the background,
     /// so it leaves `isLoading` alone. Throws in demo mode, where the plan's rules set the weights.
     func nextWeights(data: String) async throws -> String {
-        guard !demoMode else { throw ClaudeError.noAPIKey(provider.displayName) }
+        let target = weightsProvider
+        guard !demoMode else { throw ClaudeError.noAPIKey(target.displayName) }
+        // Thinking counts toward the limit on Claude, so there is room for it beside the short answer.
         let spec = AIRequestSpec(system: WeightCoach.systemPrompt, messages: [AIMessage(role: .user, text: data)],
-                                 maxTokens: 4000, wantsJSON: true)
-        guard let preferred = provider.weightsModel else { return try await send(spec, quietly: true) }
+                                 maxTokens: 8000, wantsJSON: true)
+        guard let preferred = target.weightsModel else { return try await send(spec, to: target, quietly: true) }
         do {
-            return try await send(spec, model: preferred, quietly: true)
+            return try await send(spec, to: target, model: preferred, quietly: true)
         } catch ClaudeError.apiError(404, _) {
-            return try await send(spec, quietly: true)
+            return try await send(spec, to: target, quietly: true)
         }
     }
 
@@ -486,13 +500,15 @@ final class ClaudeService {
 
     // MARK: - Send
 
-    /// `chosen` replaces the model from Settings. `quietly` leaves `isLoading` alone.
-    private func send(_ spec: AIRequestSpec, model chosen: String? = nil, quietly: Bool = false) async throws -> String {
-        let key = apiKey
+    /// `target` and `chosen` replace the provider and model from Settings. `quietly` leaves `isLoading` alone.
+    private func send(_ spec: AIRequestSpec, to target: AIProvider? = nil, model chosen: String? = nil,
+                      quietly: Bool = false) async throws -> String {
+        let provider = target ?? self.provider
+        let key = apiKey(for: provider)
         let modelName = chosen ?? model(for: provider)
         if provider.isCloud {
             guard !key.isEmpty else { throw ClaudeError.noAPIKey(provider.displayName) }
-            guard aiConsentGiven else { throw ClaudeError.consentRequired(provider.company) }
+            guard consent(for: provider) else { throw ClaudeError.consentRequired(provider.company) }
         } else {
             guard localAIHost.isNotEmpty else { throw ClaudeError.networkError }
         }

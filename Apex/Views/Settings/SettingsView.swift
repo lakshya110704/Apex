@@ -472,6 +472,10 @@ struct SettingsView: View {
         } footer: {
             Text("When sharing is on, your health and activity summary, calendar event titles, meal photos and chat messages are sent to \(provider.company) using your own key. Off by default. The key is stored in this device's Keychain.")
                 .foregroundStyle(ApexColor.textSecondary)
+            Text(provider == .anthropic
+                 ? "Claude also picks your gym weights while its key is saved and sharing is on, even when another provider is selected. It gets your recent sets, training plan, goals and notes, sleep, recovery, body weight and tennis."
+                 : "For gym weights, your recent sets, training plan, goals and notes, sleep, recovery, body weight and tennis are sent too. Claude picks them instead if it has a key here and sharing is on.")
+                .foregroundStyle(ApexColor.textSecondary)
         }
     }
 
