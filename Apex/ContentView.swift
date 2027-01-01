@@ -95,12 +95,15 @@ struct ContentView: View {
             await gamification.notifications.requestAuthorization()
             gamification.notifications.scheduleWeeklyReview()
         }
+        .onChange(of: healthKit.lastRefresh) { matchWatchWorkouts() }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
                 resume()
             case .background:
-                if let profile = profiles.first { gamification.notifications.scheduleReminderIfNeeded(profile: profile) }
+                if let profile = profiles.first {
+                    gamification.notifications.scheduleReminderIfNeeded(profile: profile, restDay: isRestDay)
+                }
             default:
                 break
             }
@@ -120,6 +123,34 @@ struct ContentView: View {
                 await github.fetchActivity(username: username)
             }
         }
+    }
+
+    /// Joins Watch workouts to the sessions logged here, and lets a streak lapse after a missed day.
+    private func matchWatchWorkouts() {
+        Task {
+            var watch: [WatchMatching.Watch] = []
+            for workout in healthKit.recentWorkouts {
+                watch.append(.init(uuid: workout.uuid.uuidString,
+                                   type: HealthKitService.workoutType(from: workout.workoutActivityType),
+                                   start: workout.startDate, minutes: Int(workout.duration / 60),
+                                   heartRate: await healthKit.fetchAverageHeartRate(during: workout),
+                                   calories: Int(workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()) ?? 0)))
+            }
+            guard let profile = profiles.first else { return }
+            let sessions = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+            for match in WatchMatching.matches(watch: watch, sessions: sessions) {
+                gamification.settleXP(-WatchMatching.apply(match, in: context), profile: profile)
+            }
+            gamification.updateWorkoutStreak(profile: profile, context: context)
+            try? context.save()
+        }
+    }
+
+    /// Nothing planned today, so the streak is not at risk.
+    private var isRestDay: Bool {
+        let entries = (try? context.fetch(FetchDescriptor<WorkoutScheduleEntry>())) ?? []
+        guard entries.contains(where: \.isEnabled) else { return false }
+        return PlanChanges.planned(on: Date(), entries: entries, changes: .load(), plan: TrainingPlan.bundled).isEmpty
     }
 
     private func showDueCheckIn() {

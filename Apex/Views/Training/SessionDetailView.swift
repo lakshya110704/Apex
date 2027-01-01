@@ -8,11 +8,24 @@ struct SessionDetailView: View {
 
     private var exercises: [GymExercise] { session.gymExercises.sorted { $0.order < $1.order } }
 
+    private var watchLine: String {
+        var parts = [session.durationFormatted]
+        if session.averageHeartRate > 0 { parts.append("\(session.averageHeartRate) bpm average") }
+        if session.caloriesBurned > 0 { parts.append("\(session.caloriesBurned) kcal") }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
                 if session.notes.isNotEmpty {
                     Text(session.notes)
+                        .font(.subheadline)
+                        .foregroundStyle(ApexColor.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if session.healthKitUUID != nil {
+                    Label(watchLine, systemImage: "applewatch")
                         .font(.subheadline)
                         .foregroundStyle(ApexColor.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)

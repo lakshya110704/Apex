@@ -10,6 +10,7 @@ struct WorkoutsView: View {
     var gamification: GamificationService
     var healthKit: HealthKitService
     @Query private var profiles: [UserProfile]
+    @AppStorage(PlanChanges.key) private var changesData = Data()
     private var profile: UserProfile? { profiles.first }
 
     @State private var workoutTypeToAdd: WorkoutType?
@@ -328,8 +329,9 @@ struct WorkoutsView: View {
 
     private struct DayItem: Identifiable { let id: Int }
 
-    private func planned(on dayNum: Int) -> [WorkoutScheduleEntry] {
-        scheduleEntries.filter { $0.dayOfWeek == dayNum && $0.isActive(on: date(for: dayNum)) }
+    private func planned(on dayNum: Int) -> [WorkoutType] {
+        PlanChanges.planned(on: date(for: dayNum), entries: scheduleEntries,
+                            changes: .decode(changesData), plan: TrainingPlan.bundled)
     }
 
     private var weekProgress: (done: Int, total: Int) {
@@ -337,7 +339,7 @@ struct WorkoutsView: View {
         var doneByDay: [Int: Set<WorkoutType>] = [:]
         for (dayNum, _) in weekdayOrder {
             doneByDay[dayNum] = Set(workoutsOn(date(for: dayNum)).map(\.type))
-            plannedSessions += planned(on: dayNum).map { (dayNum, $0.workoutType) }
+            plannedSessions += planned(on: dayNum).map { (dayNum, $0) }
         }
         return WeekPlan.progress(planned: plannedSessions, doneByDay: doneByDay)
     }
@@ -407,7 +409,7 @@ struct WorkoutsView: View {
     }
 
     @ViewBuilder
-    private func dayMark(plan: [WorkoutScheduleEntry], actual: [WorkoutSession], isPast: Bool) -> some View {
+    private func dayMark(plan: [WorkoutType], actual: [WorkoutSession], isPast: Bool) -> some View {
         if let first = actual.first {
             let color = Color.workoutTypeColor(first.type)
             Image(systemName: first.type.systemImage)
@@ -422,9 +424,9 @@ struct WorkoutsView: View {
                 .foregroundStyle(ApexColor.danger)
                 .frame(width: 30, height: 30)
                 .overlay(Circle().stroke(ApexColor.danger.opacity(0.6), lineWidth: 1.5))
-                .accessibilityLabel("Missed \(first.workoutType.rawValue)")
+                .accessibilityLabel("Missed \(first.rawValue)")
         } else if let first = plan.first {
-            Image(systemName: first.workoutType.systemImage)
+            Image(systemName: first.systemImage)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(ApexColor.textSecondary)
                 .frame(width: 30, height: 30)
@@ -455,7 +457,7 @@ struct WorkoutsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Planned").apexLabel()
                             HStack(spacing: 6) {
-                                ForEach(plan, id: \.workoutTypeRaw) { typePill(type: $0.workoutType, filled: false) }
+                                ForEach(plan, id: \.self) { typePill(type: $0, filled: false) }
                             }
                         }
                     }
@@ -472,24 +474,6 @@ struct WorkoutsView: View {
             .background(ApexColor.background)
             .navigationTitle(dayDate.formatted(.dateTime.weekday(.wide).day().month()))
             .navigationBarTitleDisplayMode(.inline)
-        }
-    }
-
-    @ViewBuilder
-    private func statusIcon(planned: [WorkoutScheduleEntry], actual: [WorkoutSession], isPast: Bool) -> some View {
-        let plannedTypes = Set(planned.map { $0.workoutType })
-        let actualTypes = Set(actual.map { $0.type })
-
-        if planned.isEmpty && actual.isEmpty {
-            Image(systemName: "minus").font(.caption).foregroundStyle(ApexColor.textSecondary.opacity(0.3))
-        } else if actual.isEmpty && !planned.isEmpty && isPast {
-            Image(systemName: "xmark.circle.fill").font(.caption).foregroundStyle(ApexColor.danger)
-        } else if !actual.isEmpty && plannedTypes.isSubset(of: actualTypes) {
-            Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(ApexColor.success)
-        } else if !actual.isEmpty {
-            Image(systemName: "checkmark.circle").font(.caption).foregroundStyle(ApexColor.warning)
-        } else {
-            Image(systemName: "circle.dotted").font(.caption).foregroundStyle(ApexColor.textSecondary.opacity(0.4))
         }
     }
 

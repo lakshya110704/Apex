@@ -11,6 +11,7 @@ struct TodayView: View {
     @Query(sort: \MorningCheckIn.date, order: .reverse) private var checkIns: [MorningCheckIn]
     @Query(sort: \CoachMemory.createdAt, order: .reverse) private var memories: [CoachMemory]
     @Query private var scheduleEntries: [WorkoutScheduleEntry]
+    @AppStorage(PlanChanges.key) private var changesData = Data()
     @Query(sort: \WeeklyReview.weekStart, order: .reverse) private var reviews: [WeeklyReview]
 
     var healthKit: HealthKitService
@@ -46,9 +47,14 @@ struct TodayView: View {
     /// Your info that applies today: goals, notes and today's scheduled sessions. The plan is rebuilt when it changes.
     private var planInputLines: [String] {
         let weekday = Calendar.current.component(.weekday, from: Date())
-        let schedule = scheduleEntries
+        let items = scheduleEntries
             .filter { $0.dayOfWeek == weekday && $0.isActive(on: Date()) }
             .map(\.planItem)
+        // Moves, skips and a tournament change what is really on today.
+        let types = PlanChanges.decode(changesData).adjust(items.map(\.type), on: Date(), plan: TrainingPlan.bundled)
+        let added = types.filter { type in !items.contains { $0.type == type } }
+        let schedule = items.filter { types.contains($0.type) }
+            + added.map { PlanUpdateEngine.ScheduleItem(type: $0, startMinutes: nil) }
         return PlanUpdateEngine.inputLines(memories: memories.map(\.item), schedule: schedule)
     }
     private var planInputKey: String { PlanUpdateEngine.key(planInputLines) }

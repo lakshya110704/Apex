@@ -264,11 +264,23 @@ struct SessionLogView: View {
         // The length runs to the last change, which `onChange` only stamps on the stored copy.
         finished.updatedAt = WorkoutDraftStore.load()?.updatedAt ?? Date()
         guard let session = finished.makeSession(in: context) else { return }
+        recordEarlyStart(finished)
         if let profile = profiles.first {
             gamification.processWorkout(session, profile: profile, context: context)
         }
         try? context.save()
         close()
+    }
+
+    /// A session done on another day than planned ("Start early") counts as moved to that day.
+    private func recordEarlyStart(_ finished: WorkoutDraft) {
+        let origin = String(finished.planKey.prefix { $0 != "/" })
+        let day = TrainingPlan.dayString(finished.startedAt)
+        var changes = PlanChanges.load()
+        guard let plan = TrainingPlan.bundled, day != (changes.moves[origin] ?? origin),
+              plan.session(on: finished.startedAt, changes: changes) == nil else { return }
+        changes.move(origin, to: day)
+        changes.save()
     }
 
     private func close() {

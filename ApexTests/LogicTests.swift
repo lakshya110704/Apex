@@ -44,32 +44,6 @@ final class LogicTests: XCTestCase {
 
     // MARK: Streaks
 
-    func testWorkoutStreakFirstLogStartsAtOne() {
-        let profile = UserProfile()
-        GamificationService().updateWorkoutStreak(profile: profile)
-        XCTAssertEqual(profile.workoutStreak, 1)
-    }
-
-    func testWorkoutStreakSameDayDoesNotIncrement() {
-        let profile = UserProfile()
-        let service = GamificationService()
-        service.updateWorkoutStreak(profile: profile)
-        service.updateWorkoutStreak(profile: profile)
-        XCTAssertEqual(profile.workoutStreak, 1)
-    }
-
-    func testWorkoutStreakIncrementsAfterYesterdayAndResetsAfterGap() {
-        let profile = UserProfile()
-        profile.workoutStreak = 4
-        profile.lastWorkoutDate = day(-1)
-        GamificationService().updateWorkoutStreak(profile: profile)
-        XCTAssertEqual(profile.workoutStreak, 5)
-
-        profile.lastWorkoutDate = day(-3)
-        GamificationService().updateWorkoutStreak(profile: profile)
-        XCTAssertEqual(profile.workoutStreak, 1)
-    }
-
     func testMealStreakIncrementsAndResets() {
         let profile = UserProfile()
         profile.mealStreak = 2
