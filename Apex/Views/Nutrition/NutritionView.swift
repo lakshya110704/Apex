@@ -50,7 +50,14 @@ struct NutritionView: View {
                             .padding(.horizontal)
 
                         if let plan = TrainingPlan.bundled, let planned = plan.meals, !planned.isEmpty {
-                            PlannedMealsCard(meals: planned, notes: plan.mealNotes ?? [])
+                            PlannedMealsCard(meals: planned, notes: plan.mealNotes ?? [], logged: meals) { meal in
+                                let entry = meal.entry()
+                                context.insert(entry)
+                                if let profile {
+                                    gamification.processMeal(entry, profile: profile, context: context)
+                                }
+                                selectedDate = Date()
+                            }
                                 .padding(.horizontal)
                         }
 
@@ -179,7 +186,9 @@ struct NutritionView: View {
 
             targetProgress
 
-            if let shares = MacroSplit.shares(protein: totalProtein, carbs: totalCarbs, fat: totalFat) {
+            // A meal logged with protein only would make the split look all protein.
+            if mealsOnDate.allSatisfy(\.hasCarbsOrFat),
+               let shares = MacroSplit.shares(protein: totalProtein, carbs: totalCarbs, fat: totalFat) {
                 GeometryReader { geo in
                     HStack(spacing: 3) {
                         Capsule().fill(ApexColor.accent).frame(width: max(geo.size.width * shares.protein - 3, 4))
