@@ -49,6 +49,9 @@ struct NutritionView: View {
                         logButtons
                             .padding(.horizontal)
 
+                        BodyWeightCard(healthKit: healthKit)
+                            .padding(.horizontal)
+
                         if let plan = TrainingPlan.bundled, let planned = plan.meals, !planned.isEmpty {
                             PlannedMealsCard(meals: planned, notes: plan.mealNotes ?? [], logged: meals) { meal in
                                 let entry = meal.entry()

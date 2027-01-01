@@ -6,7 +6,7 @@ Apex is a personal app. It has no account, no developer server, no analytics, no
 
 ## What stays on your device
 
-Apex stores your name, XP and streaks, workouts, meals (including meal photos), daily plans, check-ins, focus sessions, your coach chat history and the goals and notes the coach remembers in an on-device database. Your Google AI key is stored in the iOS Keychain on this device only. Nothing here is sent to the developer.
+Apex stores your name, XP and streaks, workouts, meals (including meal photos), daily plans, check-ins, focus sessions, weigh-ins you type, your coach chat history and the goals and notes the coach remembers in an on-device database. Your Google AI key is stored in the iOS Keychain on this device only. Nothing here is sent to the developer.
 
 ## What the app reads
 
@@ -23,7 +23,7 @@ You can turn off any of these permissions in iOS Settings.
 AI features are off until you pick a provider in Settings, add your own API key and turn on sharing for that provider. You can choose Google Gemini, OpenAI or Anthropic Claude. When sharing is on, and when you use an AI feature (daily plan, coach chat, meal analysis, gym weights), Apex sends a request straight from your phone to the provider you chose, containing some or all of:
 
 - a summary of your health and activity numbers listed above
-- your logged workouts and meals for the day
+- your logged workouts and meals for the day, and a weigh-in you typed in Apex in the last week
 - for the daily plan and coach chat: your last three sessions of each lift (up to 12 exercises), with weights, reps, how they felt and your best
 - today's calendar event titles and times
 - GitHub commit counts and repository names (private repository names included), if you are signed in

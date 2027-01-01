@@ -603,7 +603,7 @@ struct CoachView: View {
             exerciseMinutes: healthKit.todayExerciseMinutes,
             steps: healthKit.todaySteps,
             vo2Max: healthKit.vo2Max,
-            weight: healthKit.weight,
+            weight: WeighInStore.latest() ?? healthKit.weight,
             respiratoryRate: healthKit.respiratoryRate,
             mindfulMinutes: healthKit.mindfulMinutes,
             weeklyAvgSleep: healthKit.weeklyAvgSleep,

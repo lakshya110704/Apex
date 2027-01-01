@@ -321,6 +321,26 @@ final class HealthKitService {
         ) ?? 0
     }
 
+    /// Body weight from Health over the last three months, for the weight chart.
+    func fetchWeightHistory(days: Int = 90) async -> [WeightCheck.Reading] {
+        guard HKHealthStore.isHealthDataAvailable(),
+              let type = HKObjectType.quantityType(forIdentifier: .bodyMass),
+              let start = Calendar.current.date(byAdding: .day, value: -days, to: Date()) else { return [] }
+        return await withCheckedContinuation { continuation in
+            let predicate = HKQuery.predicateForSamples(withStart: start, end: Date())
+            let oldestFirst = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit,
+                                      sortDescriptors: [oldestFirst]) { _, samples, _ in
+                let readings = (samples as? [HKQuantitySample] ?? []).map {
+                    WeightCheck.Reading(day: TrainingPlan.dayString($0.startDate),
+                                        kg: $0.quantity.doubleValue(for: .gramUnit(with: .kilo)))
+                }
+                continuation.resume(returning: readings)
+            }
+            store.execute(query)
+        }
+    }
+
     func fetchMindfulMinutes() async -> Double {
         await withCheckedContinuation { continuation in
             guard let type = HKObjectType.categoryType(forIdentifier: .mindfulSession) else {
