@@ -621,6 +621,43 @@ The new screens, a real answer from Claude, and a real phone.
 
 ---
 
+## Session 22 - Sign in with GitHub
+
+### What
+Settings has a Sign in with GitHub button in place of the username box. Apex counts the signed-in account's real commits today, private repositories included.
+
+### Approach
+- A GitHub App with read-only access to repository contents, signed in through the browser with PKCE.
+- The client ID and secret are in `private/GitHub.json`, copied into the app at build and never committed. The token is in the Keychain and renews itself.
+- Commits are counted once each, across all branches of the repositories pushed to since midnight.
+
+### Alternatives
+| Option | For | Against |
+|---|---|---|
+| **Browser sign-in (chosen)** | Works like other apps | The secret is inside the built app, so revisit before sharing it |
+| Device code | No secret | Copy and paste a code, and GitHub advises against it for phone apps |
+| Pasted token | Simplest | Made and renewed by hand |
+| **GitHub App (chosen)** | Can be read-only | Has to be installed on the account |
+| OAuth App | Quicker to register | Private repositories need full write access |
+
+### Flow
+```mermaid
+flowchart LR
+  T[Tap Sign in] --> B[GitHub page in the browser]
+  B --> C[Code back to apex://github-callback]
+  C --> K[Token saved in Keychain]
+  K --> N[Today's commits]
+  N --> A[Coach context]
+```
+
+### Tests
+148 ran on the iOS simulator. Two failed because the simulator had demo mode on; they now turn it off themselves and pass. One live AI test is skipped without a key. The sign-in button opens GitHub's page in the simulator.
+
+### Not checked
+A real sign-in, so the redirect, secret and repository access are still unproven.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills
