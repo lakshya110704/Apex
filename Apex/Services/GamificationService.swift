@@ -35,7 +35,7 @@ final class GamificationService {
         workout.xpEarned = xp
         awardXP(xp, to: profile)
         let streakBefore = profile.workoutStreak
-        updateWorkoutStreak(profile: profile)
+        updateWorkoutStreak(profile: profile, context: context)
         awardXP(Self.streakMilestoneXP(from: streakBefore, to: profile.workoutStreak), to: profile)
         checkAchievements(profile: profile, context: context)
         notifications.cancelReminder()
@@ -80,23 +80,17 @@ final class GamificationService {
 
     // MARK: - Streak Management
 
-    func updateWorkoutStreak(profile: UserProfile) {
-        let today = Calendar.current.startOfDay(for: Date())
-        guard let last = profile.lastWorkoutDate else {
-            profile.workoutStreak = 1
-            profile.lastWorkoutDate = today
-            return
-        }
-        let daysSinceLast = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: last), to: today).day ?? 0
-        if daysSinceLast == 0 {
-            // already logged today, don't increment streak
-        } else if daysSinceLast == 1 {
-            profile.workoutStreak += 1
-            profile.lastWorkoutDate = today
-        } else {
-            profile.workoutStreak = 1
-            profile.lastWorkoutDate = today
-        }
+    /// Worked out from the saved workouts each time, so a back-dated one lands on its own day.
+    func updateWorkoutStreak(profile: UserProfile, context: ModelContext, changes: PlanChanges = .load(),
+                             plan: TrainingPlan? = .bundled, now: Date = Date()) {
+        let workouts = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+        let entries = (try? context.fetch(FetchDescriptor<WorkoutScheduleEntry>())) ?? []
+        let dates = workouts.map(\.date)
+        profile.workoutStreak = WorkoutStreak.count(
+            workoutDates: dates, hasSchedule: entries.contains(where: \.isEnabled),
+            isPlanned: { !PlanChanges.planned(on: $0, entries: entries, changes: changes, plan: plan).isEmpty },
+            now: now)
+        profile.lastWorkoutDate = dates.max().map { Calendar.current.startOfDay(for: $0) }
     }
 
     func updateMealStreak(profile: UserProfile) {

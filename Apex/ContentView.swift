@@ -100,7 +100,9 @@ struct ContentView: View {
             case .active:
                 resume()
             case .background:
-                if let profile = profiles.first { gamification.notifications.scheduleReminderIfNeeded(profile: profile) }
+                if let profile = profiles.first {
+                    gamification.notifications.scheduleReminderIfNeeded(profile: profile, restDay: isRestDay)
+                }
             default:
                 break
             }
@@ -120,6 +122,13 @@ struct ContentView: View {
                 await github.fetchActivity(username: username)
             }
         }
+    }
+
+    /// Nothing planned today, so the streak is not at risk.
+    private var isRestDay: Bool {
+        let entries = (try? context.fetch(FetchDescriptor<WorkoutScheduleEntry>())) ?? []
+        guard entries.contains(where: \.isEnabled) else { return false }
+        return PlanChanges.planned(on: Date(), entries: entries, changes: .load(), plan: TrainingPlan.bundled).isEmpty
     }
 
     private func showDueCheckIn() {

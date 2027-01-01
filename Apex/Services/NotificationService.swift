@@ -16,13 +16,13 @@ final class NotificationService {
 
     /// Re-evaluates today's logging state and (re)schedules a single evening reminder if a streak
     /// is at risk or nothing has been logged yet. Safe to call repeatedly — always cancels first.
-    func scheduleReminderIfNeeded(profile: UserProfile) {
+    func scheduleReminderIfNeeded(profile: UserProfile, restDay: Bool = false) {
         cancelReminder()
         guard isAuthorized else { return }
 
         let loggedWorkoutToday = profile.lastWorkoutDate?.isToday ?? false
         let loggedMealToday = profile.lastMealDate?.isToday ?? false
-        let workoutAtRisk = profile.workoutStreak > 0 && !loggedWorkoutToday
+        let workoutAtRisk = profile.workoutStreak > 0 && !loggedWorkoutToday && !restDay
         let mealAtRisk = profile.mealStreak > 0 && !loggedMealToday
         let nothingLoggedToday = !loggedWorkoutToday && !loggedMealToday
 
