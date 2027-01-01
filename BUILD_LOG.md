@@ -577,6 +577,50 @@ Apple Watch matching with real Health data, the leg-work limit and the rest-day 
 
 ---
 
+## Session 21 - AI picks the weights
+
+### What
+On a gym day the AI chooses each lift's weight and says why in one line. After each weighted lift Apex asks how it felt: Easy, Right or Hard.
+
+### Approach
+- The AI sees the last six times each lift was done, effort, plan rules, goals and notes, sleep, recovery, body weight, and tennis before and after the day. It never gets a name, meals, calendar or chats.
+- It picks from a short list: the current weight, one or two steps down, or one step up if every rep was hit. Anything else in the answer is ignored for that lift and the plan's rule is used, and the app says which one decided.
+- It runs when Apex opens on a gym day, after the morning check-in and sleep data, and is saved for a gym with no signal. Start waits up to 10 seconds if there is no answer yet.
+- A new note, a different energy level, a tournament change or an edited past session makes it choose again.
+- First weights on a new lift, and weights the plan fixes for a date, are left alone.
+- Claude Opus 5.6 is used when a Claude key is saved and sharing is on. Otherwise the selected provider does it, with Gemini 3.8 Flash on Gemini.
+
+### Alternatives
+| Option | For | Against |
+|---|---|---|
+| **AI chooses inside fixed limits (chosen)** | Uses sleep, tennis and effort, can't make a wild jump | Needs a key and a connection once that day |
+| Rules only | Free, always the same | Sees only reps |
+| AI with no limits | Most freedom | One bad answer could mean an unsafe weight |
+| **Claude Opus 5.6 (chosen)** | Strongest general model of those compared | A few dollars a month, needs its own key |
+| Gemini 3.8 Flash | May already be set up | Free tier data can be used by Google |
+| Model on a home PC | Private and free | Weaker, home network only |
+
+### Flow
+```mermaid
+flowchart LR
+  O[Apex opens on a gym day] --> Q[Ask the AI]
+  Q --> K{Weight on the list?}
+  K -->|yes| P[AI pick and reason]
+  K -->|no, or no answer| R[Plan's rule]
+  P --> S[Session]
+  R --> S
+  S --> E[Sets and effort]
+  E --> Q
+```
+
+### Tests
+145 pass on the iOS simulator. One more asks the real model about nine made-up cases and is skipped without a key.
+
+### Not checked
+The new screens, a real answer from Claude, and a real phone.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills

@@ -138,6 +138,20 @@ struct SessionLogView: View {
 
             ForEach(exercise.sets.indices, id: \.self) { setRow(e, $0) }
 
+            if exercise.takesWeight, exercise.sets.allSatisfy(\.done) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("How did it feel? Right means 2-3 good reps left.")
+                        .font(.caption)
+                        .foregroundStyle(ApexColor.textSecondary)
+                    Picker("How did it feel?", selection: $draft.exercises[e].effort) {
+                        ForEach(SetLog.Effort.allCases, id: \.self) {
+                            Text($0.rawValue.capitalized).tag(Optional($0))
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
+
             if exercise.kind == .rounds, let first = exercise.sets.first, first.reps > 0 {
                 let clock = IntervalClock(rounds: first.reps, hardSeconds: exercise.hardSeconds ?? 30,
                                           easySeconds: exercise.easySeconds ?? 60)

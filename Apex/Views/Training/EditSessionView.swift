@@ -36,6 +36,14 @@ struct EditSessionView: View {
                             ForEach(log.sets.indices, id: \.self) { index in
                                 setRow($row, index)
                             }
+                            if log.sets.contains(where: { ($0.weightKg ?? 0) > 0 }) {
+                                Picker("Felt", selection: Binding(get: { row.log?.effort }, set: { row.log?.effort = $0 })) {
+                                    Text("Not set").tag(SetLog.Effort?.none)
+                                    ForEach(SetLog.Effort.allCases, id: \.self) {
+                                        Text($0.rawValue.capitalized).tag(Optional($0))
+                                    }
+                                }
+                            }
                             Button("Add set") {
                                 if let last = row.log?.sets.last { row.log?.sets.append(last) }
                             }

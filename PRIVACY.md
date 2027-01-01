@@ -19,20 +19,23 @@ You can turn off any of these permissions in iOS Settings.
 
 ## What is sent to your AI provider (only if you allow it)
 
-AI features are off until you pick a provider in Settings, add your own API key and turn on sharing for that provider. You can choose Google Gemini, OpenAI or Anthropic Claude. When sharing is on, and when you use an AI feature (daily plan, coach chat, meal analysis), Apex sends a request straight from your phone to the provider you chose, containing some or all of:
+AI features are off until you pick a provider in Settings, add your own API key and turn on sharing for that provider. You can choose Google Gemini, OpenAI or Anthropic Claude. When sharing is on, and when you use an AI feature (daily plan, coach chat, meal analysis, gym weights), Apex sends a request straight from your phone to the provider you chose, containing some or all of:
 
 - a summary of your health and activity numbers listed above
 - your logged workouts and meals for the day
 - today's calendar event titles and times
 - GitHub commit counts and repository names (private repository names included), if you are signed in
-- your chat messages from today, a short recap of your coach chats from the last three days you chatted, and the goals and notes saved in Coach Memory (coach chat only)
+- your chat messages from today, a short recap of your coach chats from the last three days you chatted, and the goals and notes saved in Coach Memory (coach chat and gym weights)
 - meal photos or meal descriptions you submit
+- for gym weights, on a gym day: your recent sets for each lift and how they felt, your training plan's session and rules, sleep, heart rate variability, energy and body weight, tennis from the last week, what is planned in the next few days, and the goals and notes saved in Coach Memory
+
+If Claude has a key and sharing is on, the gym weights request goes to Anthropic even when another provider is selected for everything else.
 
 Requests use your own API key, so the provider handles this data under the terms that apply to that key. Please read the provider's terms. The developer of Apex does not receive this data. Sharing is a separate switch for each provider, and each one is off until you turn it on.
 
 ## Optional local AI
 
-If you choose Local (Ollama) and enter a server address, text requests (coach, daily plan, text meal estimates) go to that server on your own network instead of a cloud provider. They contain the same kinds of data as above. Meal photo analysis is not available with a local model.
+If you choose Local (Ollama) and enter a server address, text requests (coach, daily plan, text meal estimates, gym weights) go to that server on your own network instead of a cloud provider. They contain the same kinds of data as above. Meal photo analysis is not available with a local model.
 
 ## Not medical advice
 

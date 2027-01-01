@@ -5,10 +5,16 @@ import SwiftData
 struct TrainingCard: View {
     @Query(sort: \WorkoutSession.date, order: .reverse) private var workouts: [WorkoutSession]
     var gamification: GamificationService
+    var claude: ClaudeService
+    var healthKit: HealthKitService
+    var weightPicker: WeightPicker
+    @Environment(\.modelContext) private var context
 
     @State private var draft: WorkoutDraft?
     @State private var logging = false
     @State private var changing = false
+    /// Waiting for the AI's weights after Start was tapped.
+    @State private var choosing = false
     @AppStorage(PlanChanges.key) private var changesData = Data()
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date()
@@ -31,7 +37,8 @@ struct TrainingCard: View {
                          label: "\(isDone(next) ? "Done early" : "Next"): \(next.date.formatted(.dateTime.weekday(.abbreviated).day().month()))",
                          detail: plan.restNote(on: now).map { "Today: \($0)" } ?? "No gym today") {
                         if !isDone(next) {
-                            Button("Start early") { start(next) }
+                            Button(choosing ? "Choosing your weights..." : "Start early") { start(next) }
+                                .disabled(choosing)
                                 .font(.subheadline.bold())
                                 .foregroundStyle(ApexColor.accent)
                         }
@@ -64,7 +71,8 @@ struct TrainingCard: View {
                     .font(.title2)
                     .foregroundStyle(ApexColor.success)
             } else {
-                startButton("Start") { start(session) }
+                startButton(choosing ? "Choosing your weights..." : "Start") { start(session) }
+                    .disabled(choosing)
             }
         }
     }
@@ -102,9 +110,19 @@ struct TrainingCard: View {
     }
 
     private func start(_ session: TrainingPlan.Session) {
-        WorkoutDraftStore.save(.start(session, history: workouts))
-        reload()
-        logging = true
+        guard !choosing else { return }
+        choosing = true
+        Task {
+            await weightPicker.prepare(session, claude: claude, healthKit: healthKit, context: context,
+                                       limit: WeightPicker.startWait)
+            choosing = false
+            // The other tab's card may have started one meanwhile.
+            if WorkoutDraftStore.load() == nil {
+                WorkoutDraftStore.save(.start(session, history: workouts, picks: WeightPicksStore.load()))
+            }
+            reload()
+            logging = true
+        }
     }
 
     private func reload() {
