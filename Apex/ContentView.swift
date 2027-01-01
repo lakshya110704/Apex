@@ -119,9 +119,7 @@ struct ContentView: View {
         Task {
             await healthKit.fetchAllTodayData()
             await calendar.fetchTodayEvents()
-            if let username = profiles.first?.githubUsername, !username.isEmpty {
-                await github.fetchActivity(username: username)
-            }
+            await github.refresh()
         }
     }
 

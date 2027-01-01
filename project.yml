@@ -29,6 +29,12 @@ targets:
           src="$SRCROOT/private/TrainingPlan.json"
           dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/TrainingPlan.json"
           if [ -f "$src" ]; then cp "$src" "$dest"; else rm -f "$dest"; fi
+      - name: Copy private GitHub sign-in keys
+        basedOnDependencyAnalysis: false
+        script: |
+          src="$SRCROOT/private/GitHub.json"
+          dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GitHub.json"
+          if [ -f "$src" ]; then cp "$src" "$dest"; else rm -f "$dest"; fi
     scheme:
       testTargets:
         - ApexTests

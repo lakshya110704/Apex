@@ -1,6 +1,6 @@
 # Apex Privacy Policy
 
-Last updated: 2026-11-15
+Last updated: 2027-01-02
 
 Apex is a personal app. It has no account, no developer server, no analytics, no advertising and no tracking. This policy says what the app reads, where it goes and how to stop it.
 
@@ -13,7 +13,7 @@ Apex stores your name, XP and streaks, workouts, meals (including meal photos), 
 - **Apple Health (read only):** workouts, heart rate, resting heart rate, heart rate variability, active and basal energy, steps, walking and running distance, sleep, activity rings, VO2 max, respiratory rate, body weight and mindful minutes. Apex never writes to Health.
 - **Calendar:** today's event titles, times and calendar names.
 - **Camera and photo library:** only the meal photos you choose to take or pick.
-- **GitHub (optional):** if you enter a username in Settings, Apex asks GitHub's public events API for that account's commits today. Only the username is sent.
+- **GitHub (optional):** if you sign in to GitHub in Settings, Apex reads your account name and today's commits in the repositories you installed its GitHub App on, private ones included. The app can only read. The sign-in token is stored in the iOS Keychain on this device only. Sign out in Settings to remove it, and revoke access any time in your GitHub settings.
 
 You can turn off any of these permissions in iOS Settings.
 
@@ -24,7 +24,7 @@ AI features are off until you pick a provider in Settings, add your own API key 
 - a summary of your health and activity numbers listed above
 - your logged workouts and meals for the day
 - today's calendar event titles and times
-- GitHub commit counts and repository names, if configured
+- GitHub commit counts and repository names (private repository names included), if you are signed in
 - your chat messages from today, a short recap of your coach chats from the last three days you chatted, and the goals and notes saved in Coach Memory (coach chat only)
 - meal photos or meal descriptions you submit
 

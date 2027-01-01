@@ -154,9 +154,7 @@ struct TodayView: View {
             .task {
                 await healthKit.requestAuthorization()
                 await calendar.requestAuthorization()
-                if let username = profile?.githubUsername, !username.isEmpty {
-                    await github.fetchActivity(username: username)
-                }
+                await github.refresh()
                 checkAchievementToast()
             }
             .onAppear {

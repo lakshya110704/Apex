@@ -61,6 +61,7 @@
 		9EE1804D313024CC909FB671 /* FocusTimerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF824F8EE0C29A6043CB42B6 /* FocusTimerCard.swift */; };
 		9FB43FC4DD9857CF4BACBED0 /* DailyLoop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EB50B889A800FEB20AA5FBE /* DailyLoop.swift */; };
 		A0E914E868C36BD06BE0D17D /* GitHubService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BFC493EB28BFFD409F00AA6 /* GitHubService.swift */; };
+		6A17B0C2D4E5F60718293A4B /* GitHubAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B28C1D3E5F60718293A4B5C /* GitHubAuth.swift */; };
 		A12E625B62B723FF77ACBFDD /* TennisTrendsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E212EE906FDC5A9FB655B1 /* TennisTrendsTests.swift */; };
 		A3BC392CF33F6A6751DC1593 /* MuscleGroupTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB66C179ED54131F01F00AD0 /* MuscleGroupTracker.swift */; };
 		A584E28609BDD217A80E61B1 /* DailyPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578BBD23F0FA422AB74E5EF4 /* DailyPlan.swift */; };
@@ -120,6 +121,7 @@
 		25DB4A9B432A2A575B69C958 /* TrainingSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingSetup.swift; sourceTree = "<group>"; };
 		2ABC7E4D09A3039B623EC74B /* GymWorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymWorkoutView.swift; sourceTree = "<group>"; };
 		2BFC493EB28BFFD409F00AA6 /* GitHubService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubService.swift; sourceTree = "<group>"; };
+		7B28C1D3E5F60718293A4B5C /* GitHubAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubAuth.swift; sourceTree = "<group>"; };
 		2EB50B889A800FEB20AA5FBE /* DailyLoop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyLoop.swift; sourceTree = "<group>"; };
 		3E4894E01E9995BD49223FDC /* WeeklyReviewEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewEngine.swift; sourceTree = "<group>"; };
 		3EDEE14B1460503750A7B368 /* CalendarService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarService.swift; sourceTree = "<group>"; };
@@ -430,6 +432,7 @@
 				894695B03401DD49DC76CA73 /* FocusTimerService.swift */,
 				21FEF66B86D96A0B544A752F /* GamificationService.swift */,
 				2BFC493EB28BFFD409F00AA6 /* GitHubService.swift */,
+				7B28C1D3E5F60718293A4B5C /* GitHubAuth.swift */,
 				15C048D0D2CC35A988E6B44B /* HealthKitService.swift */,
 				CBA7123ECF75EAB39CE9C0BF /* NotificationService.swift */,
 			);
@@ -446,6 +449,7 @@
 				2DC01C96DF2AD4C879811D75 /* Sources */,
 				C5A8C2D956E281D88ADFAD68 /* Resources */,
 				1BF288F93668A937CAED7018 /* Copy private training plan */,
+				8C39D2E4F60718293A4B5C6D /* Copy private GitHub sign-in keys */,
 			);
 			buildRules = (
 			);
@@ -545,6 +549,25 @@
 			shellPath = /bin/sh;
 			shellScript = "src=\"$SRCROOT/private/TrainingPlan.json\"\ndest=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/TrainingPlan.json\"\nif [ -f \"$src\" ]; then cp \"$src\" \"$dest\"; else rm -f \"$dest\"; fi\n";
 		};
+		8C39D2E4F60718293A4B5C6D /* Copy private GitHub sign-in keys */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Copy private GitHub sign-in keys";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "src=\"$SRCROOT/private/GitHub.json\"\ndest=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GitHub.json\"\nif [ -f \"$src\" ]; then cp \"$src\" \"$dest\"; else rm -f \"$dest\"; fi\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -597,6 +620,7 @@
 				1CDB4A0D0F074D21F4751909 /* FocusTimerService.swift in Sources */,
 				4CB7BF1194C8D258171E0CFF /* GamificationService.swift in Sources */,
 				A0E914E868C36BD06BE0D17D /* GitHubService.swift in Sources */,
+				6A17B0C2D4E5F60718293A4B /* GitHubAuth.swift in Sources */,
 				5E4EDB0249176B90AA33ADD9 /* GymExercise.swift in Sources */,
 				C1C90C2EC4AD4116085616A2 /* GymWorkoutView.swift in Sources */,
 				E672247A89A3FBDE60402932 /* HealthKitService.swift in Sources */,
