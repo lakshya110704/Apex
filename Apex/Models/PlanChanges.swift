@@ -83,6 +83,7 @@ struct PlanChanges: Codable, Equatable {
                 return e
             }
             notes.append("Tournament week: half the sets, no intervals.")
+            session.note = nil  // the plan's note gives the normal sets and rounds
         }
         if isLegBan(session.date, calendar: calendar) {
             session.exercises.removeAll(where: Self.isLegWork)
