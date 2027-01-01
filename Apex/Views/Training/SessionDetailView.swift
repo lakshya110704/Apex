@@ -4,6 +4,8 @@ import SwiftUI
 struct SessionDetailView: View {
     let session: WorkoutSession
 
+    @State private var editing = false
+
     private var exercises: [GymExercise] { session.gymExercises.sorted { $0.order < $1.order } }
 
     var body: some View {
@@ -39,5 +41,9 @@ struct SessionDetailView: View {
         .background(ApexColor.background)
         .navigationTitle(session.date.formatted(.dateTime.weekday(.abbreviated).day().month()))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button("Edit") { editing = true }
+        }
+        .sheet(isPresented: $editing) { EditSessionView(session: session) }
     }
 }
