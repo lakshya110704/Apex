@@ -48,6 +48,7 @@ Calorie, macro, recovery and coaching output is an AI estimate based on the data
 - Turn off sharing for a provider in Settings at any time. No request goes to that provider while it is off.
 - Remove a provider's API key by clearing its key field in Settings and saving. Keys are stored in the iOS Keychain on this device only.
 - Delete a workout or meal by long-pressing it in the app.
+- Make a backup file in Settings to keep a copy of what you logged. It is not encrypted and goes only where you send it. Keys, sign-ins and meal photos are left out.
 - Open Coach Memory (the brain button on the Coach tab) to forget a single goal or note, all past chats, or everything the coach remembers.
 - Deleting the app removes the on-device database.
 - Data already sent to a provider is outside the app's control; see that provider's terms.

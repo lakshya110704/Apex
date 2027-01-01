@@ -98,6 +98,8 @@ struct SettingsView: View {
                             .listRowBackground(ApexColor.cardBg)
                     }
 
+                    BackupSection()
+
                     // Daily targets
                     Section {
                         targetRow("Calories", unit: "kcal", text: $calorieTargetText)

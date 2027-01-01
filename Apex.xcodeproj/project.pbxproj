@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		61660E802921D49B3420F38B /* DataExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1385841D8FCBE797FCFD55F6 /* DataExportTests.swift */; };
+		286F1260F12BD34BA073F53D /* BackupSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 465D2C079EBDFF6103907839 /* BackupSection.swift */; };
+		3A5BD5147111326B15D3C177 /* DataExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E970B4817AE425F00D80195B /* DataExport.swift */; };
 		80ECE4DB5A253B9C34D1C529 /* WeightCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C783F28B856CFBFDDC176F /* WeightCheckTests.swift */; };
 		1EC31F0A7BE4CA45637917FF /* BodyWeightCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 337DE61D95431C23B03ACE95 /* BodyWeightCard.swift */; };
 		5914EE7786E9E8E3FBBD9B86 /* WeightCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = D37B1753A155C886A340DAA2 /* WeightCheck.swift */; };
@@ -120,6 +123,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		1385841D8FCBE797FCFD55F6 /* DataExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportTests.swift; sourceTree = "<group>"; };
+		465D2C079EBDFF6103907839 /* BackupSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupSection.swift; sourceTree = "<group>"; };
+		E970B4817AE425F00D80195B /* DataExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExport.swift; sourceTree = "<group>"; };
 		E3C783F28B856CFBFDDC176F /* WeightCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightCheckTests.swift; sourceTree = "<group>"; };
 		337DE61D95431C23B03ACE95 /* BodyWeightCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyWeightCard.swift; sourceTree = "<group>"; };
 		D37B1753A155C886A340DAA2 /* WeightCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightCheck.swift; sourceTree = "<group>"; };
@@ -319,6 +325,7 @@
 				012C8660D2462677B66A69B7 /* TennisTrends.swift */,
 				991E86C70CBA122CDD27701B /* LiftProgress.swift */,
 				D37B1753A155C886A340DAA2 /* WeightCheck.swift */,
+				E970B4817AE425F00D80195B /* DataExport.swift */,
 				25DB4A9B432A2A575B69C958 /* TrainingSetup.swift */,
 				507E2A9740158FE143C87798 /* WatchMatching.swift */,
 				3E4894E01E9995BD49223FDC /* WeeklyReviewEngine.swift */,
@@ -399,6 +406,7 @@
 			isa = PBXGroup;
 			children = (
 				5A1BA7047897CB5AADB4D2DB /* SettingsView.swift */,
+				465D2C079EBDFF6103907839 /* BackupSection.swift */,
 				CBD81BC43B297779C5D0A8F7 /* SleepGoalsSetupView.swift */,
 			);
 			path = Settings;
@@ -421,6 +429,7 @@
 				DE5206D01D605D7750EB20C7 /* LiftProgressTests.swift */,
 				E7C691943CB720E53920EAB2 /* PlannedMealTests.swift */,
 				E3C783F28B856CFBFDDC176F /* WeightCheckTests.swift */,
+				1385841D8FCBE797FCFD55F6 /* DataExportTests.swift */,
 				7F0DC5E56F0D29207253519B /* WeightCoachTests.swift */,
 			);
 			path = ApexTests;
@@ -631,6 +640,7 @@
 				4FEE5D986F055A0C6B9C856B /* LiftProgressTests.swift in Sources */,
 				D98EFFD965C20F0A6193D406 /* PlannedMealTests.swift in Sources */,
 				80ECE4DB5A253B9C34D1C529 /* WeightCheckTests.swift in Sources */,
+				61660E802921D49B3420F38B /* DataExportTests.swift in Sources */,
 				E48D493669B9A1BDD37FBDC7 /* WeightCoachTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -697,12 +707,14 @@
 				8BCC11BE8D1BDFBEEAA4345E /* SessionLogView.swift in Sources */,
 				EB02657633E34BDF6F47E190 /* SetLog.swift in Sources */,
 				BE2889311AB1CFA2A0DC8550 /* SettingsView.swift in Sources */,
+				286F1260F12BD34BA073F53D /* BackupSection.swift in Sources */,
 				D77E342E9C1AD25887C89675 /* SleepGoalsSetupView.swift in Sources */,
 				83C7DC4C34FBD805B71841FF /* SleepSchedule.swift in Sources */,
 				294BF0BAC31C54B38B91B3A0 /* TennisLogView.swift in Sources */,
 				E1BED24DAAADF1D6ADA5FE18 /* TennisTrends.swift in Sources */,
 				31E31F8F46BC2858D8E7CDD6 /* LiftProgress.swift in Sources */,
 				5914EE7786E9E8E3FBBD9B86 /* WeightCheck.swift in Sources */,
+				3A5BD5147111326B15D3C177 /* DataExport.swift in Sources */,
 				6AC9DED04241A97DBD9C9700 /* TennisTrendsView.swift in Sources */,
 				B4AD4AD9ED8D2C1F8F753F34 /* LiftProgressView.swift in Sources */,
 				AAA14CB1206560601201601D /* TodayView.swift in Sources */,
