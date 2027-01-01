@@ -498,6 +498,44 @@ The card on an actual training day, real Health data, and a real phone.
 
 ---
 
+## Session 19 - Workout tracking, sprint 2
+
+### What
+Apex now works out the next weight for each lift, shows what you did last time, times interval rounds and rests, and lets past gym sessions be edited.
+
+### Approach
+- The rules are plain code (`Progression`), worked out from the logged sets. Every planned set and rep done: up one step (2.5 kg unless the plan says otherwise). A rep missed: back to the previous weight. A set left out: same weight.
+- Each log now keeps what was planned (optional, so older sessions still load). Older ones are compared with today's planned reps.
+- A weight the plan fixes for a date wins over the rules. If a machine lacks the suggested step, you type what you used and the next one builds from that.
+- Interval rounds can grow by one a week up to a cap, set in the private plan. This follows the calendar, so a missed week still adds a round.
+- The rest timer starts when a set is ticked (90 seconds, adjustable) and sends a notification if the app is in the background.
+
+### Alternatives
+| Option | For | Against |
+|---|---|---|
+| **Rules in code (chosen)** | Same answer every time, offline, testable | Only follows the written rules |
+| Let the AI coach pick weights | Could weigh sleep and soreness | Can get weights wrong, needs a key and internet |
+| Store a "next weight" per exercise | Simple to read | Goes stale when a past session is edited |
+
+### Flow
+```mermaid
+flowchart LR
+  W[Saved sessions] --> R[Progression rules]
+  P[Plan: reps, step, dated weights] --> R
+  R --> D[Today's draft, with the reason shown]
+  D -->|tick a set| T[Rest timer]
+  D -->|Finish| W
+  W -->|Edit| W
+```
+
+### Tests
+130 of 130 pass on an iOS simulator. The new build was installed over the previous one and old sessions and XP were still there. On the simulator: last time and reason lines, rest timer with +15, -15 and Skip, two interval rounds then Stop, and editing a past set changed the next suggestion.
+
+### Not checked
+A real phone, the rest-over notification, vibration, a full 8-round run and dark mode. Four AI consent and key tests fail on a simulator left in demo mode and pass on a fresh one.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills
