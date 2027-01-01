@@ -11,6 +11,9 @@ struct SetLog: Codable, Equatable {
     var perHand: Bool
     var perSide: Bool
     var sets: [Item]
+    /// What was planned, used to tell whether every rep was hit. Nil for older logs.
+    var targetReps: Int?
+    var targetSets: Int?
 
     /// Weight moved. Both dumbbells and both sides count.
     var volumeKg: Double {
@@ -20,6 +23,30 @@ struct SetLog: Codable, Equatable {
     }
 
     var heaviestKg: Double { sets.compactMap(\.weightKg).max() ?? 0 }
+
+    /// The weight the session settled on: the last set that had one.
+    var workingKg: Double? { sets.compactMap(\.weightKg).last { $0 > 0 } }
+
+    /// Every set on one line, such as "10, 10, 8 reps at 12.5 kg".
+    var summary: String {
+        guard let first = sets.first else { return "" }
+        let unit: String
+        switch kind {
+        case .reps:    unit = "reps"
+        case .seconds: unit = "sec"
+        case .rounds:  unit = "rounds"
+        case .minutes: unit = "min"
+        }
+        let side = perSide ? " each side" : ""
+        let hand = perHand ? " each hand" : ""
+        let amounts = sets.map { String($0.reps) }.joined(separator: ", ")
+        guard sets.contains(where: { ($0.weightKg ?? 0) > 0 }) else { return "\(amounts) \(unit)\(side)" }
+        if sets.allSatisfy({ $0.weightKg == first.weightKg }) {
+            return "\(amounts) \(unit)\(side) at \(Self.format(first.weightKg ?? 0)) kg\(hand)"
+        }
+        let each = sets.map { "\($0.reps) at \(Self.format($0.weightKg ?? 0))" }.joined(separator: ", ")
+        return "\(each) kg\(hand)\(side)"
+    }
 
     /// "10 reps at 10 kg each hand", one per set.
     func line(_ item: Item) -> String {

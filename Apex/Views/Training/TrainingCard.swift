@@ -93,7 +93,7 @@ struct TrainingCard: View {
     }
 
     private func start(_ session: TrainingPlan.Session) {
-        WorkoutDraftStore.save(.start(session, lastWeights: TrainingSetup.lastWeights(from: workouts)))
+        WorkoutDraftStore.save(.start(session, history: workouts))
         reload()
         logging = true
     }

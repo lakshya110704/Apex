@@ -75,6 +75,14 @@ final class GymExercise {
         return exercise
     }
 
+    /// Replaces the sets after an edit, keeping the summary in step.
+    func update(log: SetLog) {
+        setLog = log
+        sets = log.sets.count
+        reps = log.sets.map(\.reps).max() ?? 0
+        weightKg = log.heaviestKg
+    }
+
     var volumeKg: Double { setLog?.volumeKg ?? Double(sets * reps) * weightKg }
 
     var weightFormatted: String {

@@ -38,8 +38,22 @@ struct TrainingPlan: Codable, Equatable {
         var perSide: Bool?
         var bodyweight: Bool?
         var stepKg: Double?
+        /// Rest after each set.
+        var restSeconds: Int?
+        /// Interval work and recovery lengths, for `rounds`.
+        var hardSeconds: Int?
+        var easySeconds: Int?
+        /// Rounds that grow week by week.
+        var ramp: Ramp?
         /// The plan's own wording, such as "4-5 rounds" or "Set on the day".
         var target: String?
+    }
+
+    struct Ramp: Codable, Equatable {
+        /// First day the ramp counts from, "yyyy-MM-dd". That week uses the exercise's own reps.
+        var from: String
+        var addPerWeek: Int
+        var max: Int
     }
 
     struct Template: Codable, Equatable, Identifiable {
@@ -137,6 +151,15 @@ struct TrainingPlan: Codable, Equatable {
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 
+    /// Whole weeks from a "yyyy-MM-dd" day to `date`, or nil before it.
+    static func weeks(from day: String, to date: Date, calendar: Calendar = .current) -> Int? {
+        guard let start = Self.date(day, calendar: calendar),
+              let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: start),
+                                                 to: calendar.startOfDay(for: date)).day,
+              days >= 0 else { return nil }
+        return days / 7
+    }
+
     private static let weekdayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
 
     private func dated(_ date: Date, calendar: Calendar) -> Day? {
@@ -163,6 +186,9 @@ struct TrainingPlan: Codable, Equatable {
             if let sets = entry?.sets, (e.kind ?? .reps) == .reps || e.kind == .seconds { e.sets = sets }
             if let reps = entry?.reps?[e.name] {
                 e.reps = reps
+                e.target = nil
+            } else if let ramp = e.ramp, let weeks = Self.weeks(from: ramp.from, to: date, calendar: calendar) {
+                e.reps = min(e.reps + weeks * ramp.addPerWeek, ramp.max)
                 e.target = nil
             }
             if let weight = entry?.weights?[e.name] { e.weightKg = weight }

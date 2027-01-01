@@ -58,16 +58,25 @@ final class TrainingPlanTests: XCTestCase {
         XCTAssertEqual(plan.nextSession(after: day("2030-03-06"))?.key, "2030-03-19/a")
     }
 
-    func testDraftWeightOrderIsDatedThenLastThenStart() throws {
+    func testDraftWeightOrderIsDatedThenProgressionThenStart() throws {
         let plan = try plan()
-        let last = ["press": 27.5]
-        let dated = WorkoutDraft.start(plan.session(on: day("2030-03-05"))!, lastWeights: last)
+        let history = [workout("Press", reps: [10, 10, 10], kg: 27.5)]
+        let dated = WorkoutDraft.start(plan.session(on: day("2030-03-05"))!, history: history)
         XCTAssertEqual(dated.exercises[0].sets.map(\.weightKg), [22.5, 22.5])
-        let later = WorkoutDraft.start(plan.session(on: day("2030-03-19"))!, lastWeights: last)
-        XCTAssertEqual(later.exercises[0].sets.first?.weightKg, 27.5)
+        let later = WorkoutDraft.start(plan.session(on: day("2030-03-19"))!, history: history)
+        XCTAssertEqual(later.exercises[0].sets.first?.weightKg, 30)
+        XCTAssertTrue(later.exercises[0].lastTime?.contains("10, 10, 10 reps at 27.5 kg") == true)
         XCTAssertEqual(WorkoutDraft.start(plan.session(on: day("2030-03-19"))!).exercises[0].sets.first?.weightKg, 20)
         XCTAssertNil(later.exercises[1].sets[0].weightKg, "bodyweight")
         XCTAssertNil(later.exercises[3].sets[0].weightKg, "picked on the day")
+    }
+
+    private func workout(_ name: String, reps: [Int], kg: Double) -> WorkoutSession {
+        let session = WorkoutSession(date: day("2030-03-01"), type: .gym)
+        let log = SetLog(kind: .reps, perHand: false, perSide: false,
+                         sets: reps.map { SetLog.Item(reps: $0, weightKg: kg) })
+        session.gymExercises = [GymExercise.logged(name: name, muscle: .chest, log: log, order: 0)]
+        return session
     }
 
     func testChangingAWeightCarriesToSetsNotYetDone() throws {
@@ -143,6 +152,6 @@ final class TrainingSetupTests: XCTestCase {
                        "days before the plan arrived are not missed sessions")
 
         let history = try context.fetch(FetchDescriptor<WorkoutSession>())
-        XCTAssertEqual(TrainingSetup.lastWeights(from: history)["press"], 17.5)
+        XCTAssertEqual(Progression.history(for: "press", in: history).first?.log.workingKg, 17.5)
     }
 }

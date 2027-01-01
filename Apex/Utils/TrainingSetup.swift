@@ -58,16 +58,4 @@ enum TrainingSetup {
         }
         defaults.set(Array(applied), forKey: historyKey)
     }
-
-    /// The weight last used for each exercise, by lowercased name. `workouts` must be newest first.
-    static func lastWeights(from workouts: [WorkoutSession]) -> [String: Double] {
-        var weights: [String: Double] = [:]
-        for workout in workouts {
-            for exercise in workout.gymExercises where exercise.weightKg > 0 {
-                let name = exercise.name.lowercased()
-                if weights[name] == nil { weights[name] = exercise.weightKg }
-            }
-        }
-        return weights
-    }
 }
