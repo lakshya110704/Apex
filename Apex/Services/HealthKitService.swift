@@ -199,6 +199,28 @@ final class HealthKitService {
 
     // MARK: - Sleep
 
+    /// Time asleep in any stage, including sleep saved without stages.
+    static func asleepSpans(_ samples: [HKCategorySample]) -> [DateInterval] {
+        let asleep: Set<Int> = [
+            HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue,
+            HKCategoryValueSleepAnalysis.asleepCore.rawValue,
+            HKCategoryValueSleepAnalysis.asleepDeep.rawValue,
+            HKCategoryValueSleepAnalysis.asleepREM.rawValue,
+        ]
+        return samples.filter { asleep.contains($0.value) }.map { DateInterval(start: $0.startDate, end: $0.endDate) }
+    }
+
+    /// Total length of the spans, counting time covered by two sources (Watch and another app) once.
+    static func asleepSeconds(_ spans: [DateInterval]) -> TimeInterval {
+        var total: TimeInterval = 0
+        var covered = Date.distantPast
+        for span in spans.sorted(by: { $0.start < $1.start }) where span.end > covered {
+            total += span.end.timeIntervalSince(max(span.start, covered))
+            covered = span.end
+        }
+        return total
+    }
+
     func fetchLastNightSleep() async -> Double {
         await withCheckedContinuation { continuation in
             let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis)!
@@ -210,14 +232,7 @@ final class HealthKitService {
             let predicate = HKQuery.predicateForSamples(withStart: windowStart, end: windowEnd)
             let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 let sleepSamples = samples as? [HKCategorySample] ?? []
-                let asleepSeconds = sleepSamples
-                    .filter { [
-                        HKCategoryValueSleepAnalysis.asleepCore.rawValue,
-                        HKCategoryValueSleepAnalysis.asleepDeep.rawValue,
-                        HKCategoryValueSleepAnalysis.asleepREM.rawValue
-                    ].contains($0.value) }
-                    .reduce(0.0) { $0 + $1.endDate.timeIntervalSince($1.startDate) }
-                continuation.resume(returning: asleepSeconds / 3600)
+                continuation.resume(returning: Self.asleepSeconds(Self.asleepSpans(sleepSamples)) / 3600)
             }
             store.execute(query)
         }
@@ -331,14 +346,10 @@ final class HealthKitService {
             let start = Calendar.current.date(byAdding: .day, value: -7, to: Date())!
             let predicate = HKQuery.predicateForSamples(withStart: start, end: Date())
             let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
-                let total = (samples as? [HKCategorySample] ?? [])
-                    .filter { [
-                        HKCategoryValueSleepAnalysis.asleepCore.rawValue,
-                        HKCategoryValueSleepAnalysis.asleepDeep.rawValue,
-                        HKCategoryValueSleepAnalysis.asleepREM.rawValue
-                    ].contains($0.value) }
-                    .reduce(0.0) { $0 + $1.endDate.timeIntervalSince($1.startDate) }
-                continuation.resume(returning: total / 3600 / 7)
+                let spans = Self.asleepSpans(samples as? [HKCategorySample] ?? [])
+                // Average over nights with data, so a night without the Watch doesn't count as no sleep.
+                let nights = Set(spans.map { Calendar.current.startOfDay(for: $0.end) }).count
+                continuation.resume(returning: nights == 0 ? 0 : Self.asleepSeconds(spans) / 3600 / Double(nights))
             }
             self.store.execute(query)
         }

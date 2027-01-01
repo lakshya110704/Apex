@@ -11,6 +11,7 @@ Apex stores your name, XP and streaks, workouts, meals (including meal photos), 
 ## What the app reads
 
 - **Apple Health (read only):** workouts, heart rate, resting heart rate, heart rate variability, active and basal energy, steps, walking and running distance, sleep, activity rings, VO2 max, respiratory rate, body weight and mindful minutes. Apex never writes to Health.
+- **Sleep times and goals you type:** your usual wake and bed times, last night's times when Health has none, and your goals. Kept on your phone and sent to your AI provider with plan and coach requests.
 - **Calendar:** today's event titles, times and calendar names.
 - **Camera and photo library:** only the meal photos you choose to take or pick.
 - **GitHub (optional):** if you enter a username in Settings, Apex asks GitHub's public events API for that account's commits today. Only the username is sent.

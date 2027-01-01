@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var selectedTab  = 0
     @State private var showMorningCheckIn  = false
     @State private var showEveningCheckIn  = false
+    @State private var showSetup           = false
     /// Set once launch has shown its check-in, so becoming active at launch doesn't do it twice.
     @State private var launched = false
 
@@ -57,6 +58,9 @@ struct ContentView: View {
             if DailyLoop.dueCheckIn(morningDone: true, eveningDone: todayEveningDone) == .evening { showEveningCheckIn = true }
         }) {
             MorningCheckInView(healthKit: healthKit, claude: claude)
+        }
+        .fullScreenCover(isPresented: $showSetup, onDismiss: showDueCheckIn) {
+            SleepGoalsSetupView()
         }
         .fullScreenCover(isPresented: $showEveningCheckIn) {
             EveningCheckInView(claude: claude, healthKit: healthKit)
@@ -154,7 +158,12 @@ struct ContentView: View {
     }
 
     private func showDueCheckIn() {
-        guard !showMorningCheckIn, !showEveningCheckIn else { return }
+        guard !showMorningCheckIn, !showEveningCheckIn, !showSetup else { return }
+        // Goals and sleep times come before the first plan.
+        if SleepSetup.load().needsSetup {
+            showSetup = true
+            return
+        }
         switch DailyLoop.dueCheckIn(morningDone: todayCheckInDone, eveningDone: todayEveningDone) {
         case .morning: showMorningCheckIn = true
         case .evening: showEveningCheckIn = true

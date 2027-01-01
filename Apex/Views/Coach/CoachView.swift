@@ -596,7 +596,7 @@ struct CoachView: View {
 
         return ApexContext(
             userName: profile?.name ?? "Athlete",
-            sleepHours: healthKit.sleepHoursLast,
+            sleepHours: SleepSetup.load().sleptHours(health: healthKit.sleepHoursLast),
             restingHR: healthKit.restingHeartRate,
             hrv: healthKit.hrv,
             todayActiveCalories: healthKit.todayActiveCalories,
@@ -613,6 +613,7 @@ struct CoachView: View {
             energyLevel: todayCheckIn?.energyLevel ?? 0,
             recoveryRating: todayCheckIn?.recoveryRating ?? "Moderate",
             sleepScore: todayCheckIn?.sleepScore ?? 0,
+            sleepSchedule: SleepSetup.load().schedule,
             focusProjects: todayCheckIn?.focusProjectNames ?? [],
             customNote: todayCheckIn?.customFocusNote ?? "",
             recentWorkoutTypes: Array(workouts.prefix(7).map { $0.type.rawValue }),

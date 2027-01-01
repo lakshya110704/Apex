@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State private var proteinTargetText = ""
     @State private var showAPIKey = false
     @State private var showingOnboarding = false
+    @State private var showingSetup = false
     // Local AI
     @State private var localHostText = ""
     @State private var localPortText = "11434"
@@ -78,6 +79,11 @@ struct SettingsView: View {
                                     .foregroundStyle(ApexColor.success)
                             }
                         }
+                    }
+
+                    Section {
+                        Button("Sleep times and goals") { showingSetup = true }
+                            .listRowBackground(ApexColor.cardBg)
                     }
 
                     // Daily targets
@@ -157,6 +163,7 @@ struct SettingsView: View {
                 .sensoryFeedback(.success, trigger: saveCount)
             }
             .navigationTitle("Settings")
+            .sheet(isPresented: $showingSetup) { SleepGoalsSetupView() }
             .onAppear {
                 nameText = profile?.name ?? ""
                 loadProviderFields()

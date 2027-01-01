@@ -12,6 +12,7 @@ struct TodayView: View {
     @Query(sort: \CoachMemory.createdAt, order: .reverse) private var memories: [CoachMemory]
     @Query private var scheduleEntries: [WorkoutScheduleEntry]
     @AppStorage(PlanChanges.key) private var changesData = Data()
+    @AppStorage(SleepSetup.key) private var sleepData = Data()
     @Query(sort: \WeeklyReview.weekStart, order: .reverse) private var reviews: [WeeklyReview]
 
     var healthKit: HealthKitService
@@ -30,6 +31,7 @@ struct TodayView: View {
     @State private var xpFloatOffset: CGFloat = 0
     @State private var xpFloatOpacity: Double = 0
     @State private var showingMemory = false
+    @State private var showingSetup = false
     /// Drive check-off haptics.
     @State private var planToggleCount = 0
     @State private var planCompletedCount = 0
@@ -56,7 +58,10 @@ struct TodayView: View {
         let schedule = items.filter { types.contains($0.type) }
             + added.map { PlanUpdateEngine.ScheduleItem(type: $0, startMinutes: nil) }
         return PlanUpdateEngine.inputLines(memories: memories.map(\.item), schedule: schedule)
+            + sleepSetup.planLines(sleptHours: sleptHours)
     }
+    private var sleepSetup: SleepSetup { SleepSetup.decode(sleepData) }
+    private var sleptHours: Double { sleepSetup.sleptHours(health: healthKit.sleepHoursLast) }
     private var planInputKey: String { PlanUpdateEngine.key(planInputLines) }
 
     var body: some View {
@@ -80,6 +85,9 @@ struct TodayView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                                 .padding(.horizontal)
                         }
+
+                        setupCard
+                            .padding(.horizontal)
 
                         // The day at a glance: what is next, then what you can do about it
                         planHero
@@ -164,6 +172,8 @@ struct TodayView: View {
                 rebuildPlanIfInfoChanged()
             }
             .onChange(of: planInputKey) { _, _ in rebuildPlanIfInfoChanged() }
+            .onChange(of: healthKit.lastRefresh) { _, _ in rebuildPlanIfInfoChanged() }
+            .sheet(isPresented: $showingSetup) { SleepGoalsSetupView() }
             .sheet(isPresented: $showingMemory) { CoachMemoryView() }
             .onChange(of: gamification.xpAnimationTick) { _, _ in
                 animateXP()
@@ -186,6 +196,43 @@ struct TodayView: View {
     }
 
     // MARK: - Subviews
+
+    /// A reminder when setup was skipped, and once a month a check that the goals still hold.
+    @ViewBuilder
+    private var setupCard: some View {
+        let goals = memories.filter { $0.kind == .goal }.map(\.text)
+        if sleepSetup.schedule == nil && sleepSetup.skipped {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Your plan doesn't know your goals or sleep times yet.")
+                    .font(.subheadline)
+                    .foregroundStyle(ApexColor.textPrimary)
+                Button("Add them") { showingSetup = true }
+                    .font(.subheadline.bold())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .apexCard()
+        } else if sleepSetup.goalsCheckDue() && !goals.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Still working toward these?")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(ApexColor.textPrimary)
+                Text(goals.joined(separator: "\n"))
+                    .font(.subheadline)
+                    .foregroundStyle(ApexColor.textSecondary)
+                HStack(spacing: 24) {
+                    Button("Yes") {
+                        var setup = sleepSetup
+                        setup.goalsConfirmedAt = Date()
+                        sleepData = setup.encoded
+                    }
+                    Button("Change") { showingSetup = true }
+                }
+                .font(.subheadline.bold())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .apexCard()
+        }
+    }
 
     private var headerSection: some View {
         HStack {
@@ -214,7 +261,7 @@ struct TodayView: View {
             HStack(spacing: 12) {
                 StatPill(
                     label: "Sleep",
-                    value: String(format: "%.1fh", healthKit.sleepHoursLast),
+                    value: String(format: "%.1fh", sleptHours),
                     color: sleepColor
                 )
                 StatPill(
@@ -600,10 +647,10 @@ struct TodayView: View {
     private var recoveryTile: some View {
         tile(.recovery, title: "Recovery", systemImage: "waveform.path.ecg") {
             VStack(alignment: .leading, spacing: 2) {
-                Text(healthKit.sleepHoursLast > 0 ? String(format: "%.1f", healthKit.sleepHoursLast) : "–")
+                Text(sleptHours > 0 ? String(format: "%.1f", sleptHours) : "–")
                     .apexDisplay(36)
-                    .foregroundStyle(healthKit.sleepHoursLast > 0 ? sleepColor : ApexColor.textSecondary)
-                Text(healthKit.sleepHoursLast > 0 ? "hours of sleep" : "No sleep data")
+                    .foregroundStyle(sleptHours > 0 ? sleepColor : ApexColor.textSecondary)
+                Text(sleptHours > 0 ? "hours of sleep" : "No sleep data")
                     .font(.caption)
                     .foregroundStyle(ApexColor.textSecondary)
                 Text(healthKit.hrv > 0 ? "HRV \(Int(healthKit.hrv)) ms" : "HRV no data")
@@ -823,7 +870,7 @@ struct TodayView: View {
     // MARK: - Colors
 
     private var sleepColor: Color {
-        switch healthKit.sleepHoursLast {
+        switch sleptHours {
         case 7...: return ApexColor.success
         case 6..<7: return ApexColor.warning
         default:   return ApexColor.danger
@@ -848,6 +895,8 @@ struct TodayView: View {
 
     /// Rebuilds today's plan when it was made from different info than you have now. The plan is never edited by hand.
     private func rebuildPlanIfInfoChanged() {
+        // Until Health has loaded, last night looks empty and would rebuild the plan twice.
+        guard healthKit.lastRefresh != nil || healthKit.healthNotice != nil else { return }
         let key = planInputKey
         guard PlanUpdateEngine.needsRebuild(planKey: todayPlan?.infoKeys, currentKey: key,
                                             aiReady: claude.isConfigured, isGenerating: isGeneratingPlan,
@@ -874,7 +923,7 @@ struct TodayView: View {
         do {
             let ctx = ApexContext(
                 userName: profile?.name ?? "Athlete",
-                sleepHours: healthKit.sleepHoursLast,
+                sleepHours: sleptHours,
                 restingHR: healthKit.restingHeartRate,
                 hrv: healthKit.hrv,
                 todayActiveCalories: healthKit.todayActiveCalories,
@@ -891,6 +940,7 @@ struct TodayView: View {
                 energyLevel: todayCheckIn?.energyLevel ?? 0,
                 recoveryRating: todayCheckIn?.recoveryRating ?? "Moderate",
                 sleepScore: todayCheckIn?.sleepScore ?? 0,
+                sleepSchedule: sleepSetup.schedule,
                 focusProjects: todayCheckIn?.focusProjectNames ?? [],
                 customNote: todayCheckIn?.customFocusNote ?? "",
                 recentWorkoutTypes: Array(workouts.prefix(7).map { $0.type.rawValue }),

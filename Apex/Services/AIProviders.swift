@@ -415,14 +415,16 @@ enum DemoAI {
     static func plan(context: ApexContext) -> String {
         let tired = (1...2).contains(context.energyLevel) || context.recoveryRating.lowercased().contains("low")
         let workout = context.scheduledWorkoutsToday.first ?? context.recentWorkoutTypes.first ?? "Gym"
+        let wake = context.sleepSchedule.map { PlanUpdateEngine.clock($0.wake(on: Date())) } ?? "07:00"
+        let windDown = context.sleepSchedule.map { PlanUpdateEngine.clock(($0.bedtime(on: Date()) + 24 * 60 - 30) % (24 * 60)) } ?? "22:00"
         let items: [(String, String, String)] = [
-            ("07:00", "morning", "Wake up, water and 10 min walk"),
+            (wake, "morning", "Wake up, water and 10 min walk"),
             ("08:00", "nutrition", "High-protein breakfast"),
             ("09:30", "focus", "Deep work block, phone away"),
             ("13:00", "nutrition", "Lunch with lean protein and veg"),
             ("17:30", "workout", tired ? "Easy \(workout.lowercased()) or mobility, 30 min" : "\(workout) session"),
             ("19:30", "nutrition", "Dinner, aim for your protein target"),
-            ("22:00", "evening", "Screens off, wind down for sleep"),
+            (windDown, "evening", "Screens off, wind down for sleep"),
         ]
         let rows = items.map { #"{"time":"\#($0.0)","category":"\#($0.1)","activity":"\#($0.2)"}"# }
         return "[" + rows.joined(separator: ",") + "]"

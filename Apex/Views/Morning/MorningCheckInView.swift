@@ -19,12 +19,18 @@ struct MorningCheckInView: View {
     @State private var showAddProject = false
     @State private var newProjectName = ""
     @State private var newProjectCategory = ProjectCategory.startup
+    @State private var bedMinutes = SleepSetup.load().schedule?.bedtime(on: Date().addingTimeInterval(-86_400)) ?? 23 * 60
+    @State private var wakeMinutes = SleepSetup.load().schedule?.wake(on: Date()) ?? 7 * 60
+    /// Last night as typed here, 0 until you confirm it. Only asked when Health has nothing.
+    @State private var typedHours = SleepSetup.load().sleptHours(health: 0)
 
     private var profile: UserProfile? { profiles.first }
     private let totalSteps = 5
 
+    private var sleptHours: Double { healthKit.sleepHoursLast > 0 ? healthKit.sleepHoursLast : typedHours }
+    private var askForSleep: Bool { healthKit.lastRefresh != nil && healthKit.sleepHoursLast == 0 }
     private var sleepScore: Int {
-        MorningCheckIn.sleepScore(hours: healthKit.sleepHoursLast, hrv: healthKit.hrv)
+        MorningCheckIn.sleepScore(hours: sleptHours, hrv: healthKit.hrv)
     }
     private var recoveryRating: String {
         MorningCheckIn.recoveryRating(score: sleepScore)
@@ -166,9 +172,36 @@ struct MorningCheckInView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
+            if askForSleep { typedSleep }
+
             Spacer()
         }
         .padding(.horizontal, 24)
+    }
+
+    private var typedSleep: some View {
+        VStack(spacing: 10) {
+            Text("Health has no sleep for last night. When did you sleep?")
+                .font(.caption)
+                .foregroundStyle(ApexColor.textSecondary)
+            DatePicker("Went to bed", selection: $bedMinutes.asTimeOfDay, displayedComponents: .hourAndMinute)
+            DatePicker("Woke up", selection: $wakeMinutes.asTimeOfDay, displayedComponents: .hourAndMinute)
+            Button(typedHours > 0 ? "Update" : "Use these times") { saveTypedSleep() }
+                .font(.subheadline.bold())
+                .foregroundStyle(ApexColor.accent)
+        }
+        .foregroundStyle(ApexColor.textPrimary)
+        .padding(16)
+        .background(ApexColor.cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func saveTypedSleep() {
+        typedHours = SleepSchedule.hours(bed: bedMinutes, wake: wakeMinutes)
+        var setup = SleepSetup.load()
+        setup.typedDay = Date()
+        setup.typedHours = typedHours
+        setup.save()
     }
 
     // MARK: - Step 2: Energy
@@ -501,9 +534,9 @@ struct MorningCheckInView: View {
     }
 
     private var sleepFormatted: String {
-        guard healthKit.sleepHoursLast > 0 else { return "No data" }
-        let h = Int(healthKit.sleepHoursLast)
-        let m = Int((healthKit.sleepHoursLast - Double(h)) * 60)
+        guard sleptHours > 0 else { return "No data" }
+        let h = Int(sleptHours)
+        let m = Int((sleptHours - Double(h)) * 60)
         return "\(h)h \(m)m"
     }
 
@@ -575,7 +608,7 @@ struct MorningCheckInView: View {
         do {
             let ctx = ApexContext(
                 userName: profile?.name ?? "Athlete",
-                sleepHours: healthKit.sleepHoursLast,
+                sleepHours: sleptHours,
                 restingHR: healthKit.restingHeartRate,
                 hrv: healthKit.hrv
             )

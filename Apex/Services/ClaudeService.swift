@@ -25,6 +25,8 @@ struct ApexContext {
     var energyLevel: Int = 0   // 0 = no check-in today
     var recoveryRating: String = "Moderate"
     var sleepScore: Int = 0
+    /// Your usual wake and bed times, when you have given them.
+    var sleepSchedule: SleepSchedule? = nil
     var focusProjects: [String] = []
     var customNote: String = ""
     // Activity
@@ -293,6 +295,8 @@ final class ClaudeService {
         """
 
         let contextText = buildContextMessage(context)
+        let wake = context.sleepSchedule.map { PlanUpdateEngine.clock($0.wake(on: Date())) } ?? "07:00"
+        let windDown = context.sleepSchedule.map { PlanUpdateEngine.clock(($0.bedtime(on: Date()) + 24 * 60 - 30) % (24 * 60)) } ?? "22:00"
         let recentSports = context.recentWorkoutTypes.prefix(3).joined(separator: ", ")
         let workoutHint = recentSports.isEmpty ? "gym or sport session" : recentSports
 
@@ -312,12 +316,12 @@ final class ClaudeService {
         - \(PlanUpdateEngine.planRules)
 
         Example output:
-        07:00 | morning | Wake up and cold shower
+        \(wake) | morning | Wake up and cold shower
         08:00 | nutrition | High protein breakfast
         10:00 | focus | Deep work session
         13:00 | nutrition | Balanced lunch
         17:00 | workout | \(workoutHint.components(separatedBy: ",").first?.trimmingCharacters(in: .whitespaces) ?? "Gym session")
-        22:00 | evening | Wind down and journaling
+        \(windDown) | evening | Wind down and journaling
         """
 
         return try await send(AIRequestSpec(
@@ -407,7 +411,12 @@ final class ClaudeService {
         lines.append("Athlete: \(ctx.userName)")
 
         lines.append("\n── HEALTH TODAY ──")
-        lines.append("Sleep: \(String(format: "%.1f", ctx.sleepHours))h tonight (7-day avg: \(String(format: "%.1f", ctx.weeklyAvgSleep))h)")
+        let average = ctx.weeklyAvgSleep > 0 ? " (7-day avg: \(String(format: "%.1f", ctx.weeklyAvgSleep))h)" : ""
+        let lastNight = ctx.sleepHours > 0 ? "\(String(format: "%.1f", ctx.sleepHours))h" : "no data"
+        lines.append("Sleep last night: \(lastNight)\(average)")
+        if let sleep = ctx.sleepSchedule {
+            lines.append("Usual times today: wake \(PlanUpdateEngine.clock(sleep.wake(on: Date()))), in bed by \(PlanUpdateEngine.clock(sleep.bedtime(on: Date())))")
+        }
         if ctx.hrv > 0 { lines.append("HRV: \(Int(ctx.hrv))ms tonight (7-day avg: \(Int(ctx.weeklyAvgHRV))ms)") }
         if ctx.restingHR > 0 { lines.append("RHR: \(Int(ctx.restingHR)) bpm") }
         if ctx.vo2Max > 0 { lines.append("VO2 Max: \(String(format: "%.1f", ctx.vo2Max)) mL/kg/min") }
