@@ -13,6 +13,15 @@ struct SessionLogView: View {
     @State private var setsTicked = 0
     /// Set when the draft has been finished or thrown away, so nothing writes it back.
     @State private var closed = false
+    @State private var restEndsAt: Date?
+    @State private var restsOver = 0
+    /// The exercise whose interval timer is open.
+    @State private var timing: TimedExercise?
+
+    private struct TimedExercise: Identifiable {
+        let id: Int
+        let clock: IntervalClock
+    }
 
     var body: some View {
         NavigationStack {
@@ -70,6 +79,30 @@ struct SessionLogView: View {
                 Button("Discard session", role: .destructive) { close() }
             }
             .sensoryFeedback(.success, trigger: setsTicked)
+            .sensoryFeedback(.warning, trigger: restsOver)
+            .safeAreaInset(edge: .bottom) {
+                if let restEndsAt {
+                    RestTimerBar(endsAt: restEndsAt,
+                                 adjust: { rest(until: restEndsAt.addingTimeInterval($0)) },
+                                 skip: { rest(until: nil) })
+                }
+            }
+            .task(id: restEndsAt) {
+                guard let end = restEndsAt else { return }
+                try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
+                guard !Task.isCancelled else { return }
+                restEndsAt = nil
+                restsOver += 1
+            }
+            .fullScreenCover(item: $timing) { timed in
+                IntervalTimerView(clock: timed.clock) { completed in
+                    let e = timed.id
+                    guard completed > 0, draft.exercises.indices.contains(e),
+                          !draft.exercises[e].sets.isEmpty else { return }
+                    draft.exercises[e].sets[0].reps = completed
+                    draft.exercises[e].sets[0].done = true
+                }
+            }
             .onChange(of: draft) { _, changed in
                 guard !closed else { return }
                 var saved = changed
@@ -96,7 +129,25 @@ struct SessionLogView: View {
                 .font(.caption)
                 .foregroundStyle(ApexColor.textSecondary)
 
+            if let last = exercise.lastTime {
+                Text(last).font(.caption).foregroundStyle(ApexColor.textSecondary)
+            }
+            if let reason = exercise.weightReason {
+                Text(reason).font(.caption).foregroundStyle(ApexColor.accent)
+            }
+
             ForEach(exercise.sets.indices, id: \.self) { setRow(e, $0) }
+
+            if exercise.kind == .rounds, let first = exercise.sets.first, first.reps > 0 {
+                let clock = IntervalClock(rounds: first.reps, hardSeconds: exercise.hardSeconds ?? 30,
+                                          easySeconds: exercise.easySeconds ?? 60)
+                Button("Start timer: \(clock.hardSeconds) sec hard, \(clock.easySeconds) sec easy") {
+                    rest(until: nil)
+                    timing = TimedExercise(id: e, clock: clock)
+                }
+                .font(.subheadline.bold())
+                .foregroundStyle(ApexColor.accent)
+            }
 
             if exercise.kind == .reps || exercise.kind == .seconds {
                 HStack(spacing: 16) {
@@ -153,7 +204,10 @@ struct SessionLogView: View {
 
             Button {
                 draft.exercises[e].sets[s].done.toggle()
-                if draft.exercises[e].sets[s].done { setsTicked += 1 }
+                if draft.exercises[e].sets[s].done {
+                    setsTicked += 1
+                    startRest(after: exercise)
+                }
             } label: {
                 Image(systemName: set.done ? "checkmark.circle.fill" : "circle")
                     .font(.title)
@@ -190,6 +244,21 @@ struct SessionLogView: View {
         }
     }
 
+    /// A rest follows every lifting set except the session's last.
+    private func startRest(after exercise: DraftExercise) {
+        guard exercise.kind == .reps || exercise.kind == .seconds, draft.doneSets < draft.totalSets else {
+            rest(until: nil)
+            return
+        }
+        rest(until: Date().addingTimeInterval(TimeInterval(exercise.restSeconds ?? 90)))
+    }
+
+    private func rest(until end: Date?) {
+        let end = end.flatMap { $0 > Date() ? $0 : nil }
+        restEndsAt = end
+        if let end { RestAlert.schedule(at: end) } else { RestAlert.cancel() }
+    }
+
     private func finish() {
         var finished = draft
         // The length runs to the last change, which `onChange` only stamps on the stored copy.
@@ -204,6 +273,7 @@ struct SessionLogView: View {
 
     private func close() {
         closed = true
+        rest(until: nil)
         WorkoutDraftStore.clear()
         dismiss()
     }
