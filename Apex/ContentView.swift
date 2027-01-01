@@ -68,6 +68,10 @@ struct ContentView: View {
                 context.insert(profile)
                 gamification.fetchOrCreateAchievements(context: context)
             }
+            if let plan = TrainingPlan.bundled,
+               let profile = (try? context.fetch(FetchDescriptor<UserProfile>()))?.first {
+                TrainingSetup.applyIfNeeded(plan, profile: profile, context: context)
+            }
 
             focusTimer.restore()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {

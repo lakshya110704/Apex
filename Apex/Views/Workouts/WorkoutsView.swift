@@ -40,6 +40,9 @@ struct WorkoutsView: View {
                                 .padding(.horizontal)
                         }
 
+                        TrainingCard(gamification: gamification)
+                            .padding(.horizontal)
+
                         // The week at a glance
                         weekCard
                             .padding(.horizontal)
@@ -546,7 +549,17 @@ struct WorkoutsView: View {
         }
     }
 
+    @ViewBuilder
     private func workoutRow(_ workout: WorkoutSession) -> some View {
+        if workout.gymExercises.isEmpty {
+            workoutSummary(workout)
+        } else {
+            NavigationLink { SessionDetailView(session: workout) } label: { workoutSummary(workout) }
+                .buttonStyle(PressableStyle())
+        }
+    }
+
+    private func workoutSummary(_ workout: WorkoutSession) -> some View {
         let color = Color.workoutTypeColor(workout.type)
         return HStack(spacing: 14) {
             ZStack {

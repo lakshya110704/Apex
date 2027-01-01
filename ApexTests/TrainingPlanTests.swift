@@ -112,3 +112,34 @@ final class TrainingPlanTests: XCTestCase {
         XCTAssertEqual(exercise.volumeKg, 18 * 22.5 * 2, "both dumbbells count")
     }
 }
+
+@MainActor
+final class TrainingSetupTests: XCTestCase {
+
+    func testAppliesOnceAndKeepsLaterEdits() throws {
+        let plan = try TrainingPlan.decode(Data(samplePlanJSON.utf8))
+        let container = try ModelContainer(for: WorkoutSession.self, GymExercise.self, UserProfile.self,
+                                           WorkoutScheduleEntry.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let name = "TrainingSetupTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let profile = UserProfile(name: "")
+        context.insert(profile)
+
+        TrainingSetup.applyIfNeeded(plan, profile: profile, context: context, defaults: defaults)
+        XCTAssertEqual(profile.customCalorieTarget, 2000)
+        XCTAssertEqual(profile.xpPoints, 0, "history earns nothing")
+        XCTAssertNil(profile.lastWorkoutDate, "history does not count toward the streak")
+
+        profile.customCalorieTarget = 1900
+        TrainingSetup.applyIfNeeded(plan, profile: profile, context: context, defaults: defaults)
+        XCTAssertEqual(profile.customCalorieTarget, 1900)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<WorkoutSession>()), 1)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<WorkoutScheduleEntry>()), 2)
+
+        let history = try context.fetch(FetchDescriptor<WorkoutSession>())
+        XCTAssertEqual(TrainingSetup.lastWeights(from: history)["press"], 17.5)
+    }
+}

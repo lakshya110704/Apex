@@ -8,3 +8,6 @@ xcuserdata/
 *.pem
 *.p12
 *.mobileprovision
+
+# Personal training plan, meals and profile
+private/

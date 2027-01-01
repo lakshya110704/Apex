@@ -79,6 +79,9 @@ struct TodayView: View {
                         planHero
                             .padding(.horizontal)
 
+                        TrainingCard(gamification: gamification)
+                            .padding(.horizontal)
+
                         if showWeeklyReviewBanner {
                             weeklyReviewBanner
                                 .padding(.horizontal)

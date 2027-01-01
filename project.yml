@@ -20,6 +20,15 @@ targets:
       - path: Apex
         excludes:
           - "**/*.md"
+    # Copies the personal training plan into the app when this Mac has one. It is never committed,
+    # and a build without it simply has no plan.
+    postBuildScripts:
+      - name: Copy private training plan
+        basedOnDependencyAnalysis: false
+        script: |
+          src="$SRCROOT/private/TrainingPlan.json"
+          dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/TrainingPlan.json"
+          if [ -f "$src" ]; then cp "$src" "$dest"; else rm -f "$dest"; fi
     scheme:
       testTargets:
         - ApexTests
@@ -29,6 +38,7 @@ targets:
         INFOPLIST_FILE: Apex/Info.plist
         CODE_SIGN_ENTITLEMENTS: Apex/Apex.entitlements
         ENABLE_PREVIEWS: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_EMIT_LOC_STRINGS: YES
 
