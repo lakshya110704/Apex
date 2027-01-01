@@ -37,6 +37,8 @@ final class GymExercise {
     var videoURL: String
     var order: Int
     var notes: String
+    /// Set by set detail as JSON (`SetLog`). Nil for exercises logged as one sets, reps and weight line.
+    var setsJSON: String?
 
     init(
         name: String,
@@ -58,7 +60,22 @@ final class GymExercise {
         self.notes = notes
     }
 
-    var volumeKg: Double { Double(sets * reps) * weightKg }
+    var setLog: SetLog? {
+        get { setsJSON?.data(using: .utf8).flatMap { try? JSONDecoder().decode(SetLog.self, from: $0) } }
+        set {
+            setsJSON = newValue.flatMap { try? JSONEncoder().encode($0) }.flatMap { String(data: $0, encoding: .utf8) }
+        }
+    }
+
+    /// An exercise logged set by set. Sets, reps and weight keep a summary for the rest of the app.
+    static func logged(name: String, muscle: MuscleGroup, log: SetLog, order: Int) -> GymExercise {
+        let exercise = GymExercise(name: name, muscleGroup: muscle, sets: log.sets.count,
+                                   reps: log.sets.map(\.reps).max() ?? 0, weightKg: log.heaviestKg, order: order)
+        exercise.setLog = log
+        return exercise
+    }
+
+    var volumeKg: Double { setLog?.volumeKg ?? Double(sets * reps) * weightKg }
 
     var weightFormatted: String {
         weightKg == 0 ? "Bodyweight" : String(format: "%.1f kg", weightKg)

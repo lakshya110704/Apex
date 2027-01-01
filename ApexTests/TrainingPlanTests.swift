@@ -1,0 +1,114 @@
+import XCTest
+import SwiftData
+@testable import Apex
+
+/// A made-up programme. The real one is private and never in the repository.
+let samplePlanJSON = """
+{
+  "version": 1,
+  "templates": [
+    {"id": "a", "name": "Day A", "exercises": [
+      {"name": "Press", "muscle": "Chest", "sets": 3, "reps": 10, "weightKg": 20, "perHand": true},
+      {"name": "Plank", "muscle": "Core", "kind": "seconds", "sets": 3, "reps": 30, "bodyweight": true},
+      {"name": "Intervals", "muscle": "Cardio", "kind": "rounds", "sets": 1, "reps": 8, "bodyweight": true},
+      {"name": "Curl", "muscle": "Biceps", "sets": 2, "reps": 12}
+    ]}
+  ],
+  "days": [
+    {"date": "2030-03-05", "template": "a", "sets": 2, "weights": {"Press": 22.5}, "reps": {"Intervals": 4}},
+    {"date": "2030-03-06", "note": "Rest"},
+    {"date": "2030-03-12", "note": "Holiday"}
+  ],
+  "weekly": {"from": "2030-03-11", "days": {"tue": "a"}},
+  "schedule": [
+    {"weekday": 3, "type": "Gym"},
+    {"weekday": 7, "type": "Gym", "startsOn": "2030-03-16"}
+  ],
+  "targets": {"calories": 2000, "protein": 120},
+  "history": [
+    {"id": "h1", "date": "2030-03-01", "name": "Upper", "exercises": [
+      {"name": "Press", "muscle": "Chest", "sets": 2, "reps": 10, "weightKg": 17.5, "perHand": true}
+    ]}
+  ]
+}
+"""
+
+final class TrainingPlanTests: XCTestCase {
+
+    private func plan() throws -> TrainingPlan {
+        try TrainingPlan.decode(Data(samplePlanJSON.utf8))
+    }
+
+    private func day(_ string: String) -> Date { TrainingPlan.date(string)! }
+
+    func testDatedEntryChangesSetsWeightsAndReps() throws {
+        let session = try XCTUnwrap(plan().session(on: day("2030-03-05")))
+        XCTAssertEqual(session.key, "2030-03-05/a")
+        XCTAssertEqual(session.exercises.map(\.sets), [2, 2, 1, 2], "interval rounds stay one entry")
+        XCTAssertEqual(session.exercises[0].weightKg, 22.5)
+        XCTAssertEqual(session.exercises[2].reps, 4)
+    }
+
+    func testNormalWeekStartsOnItsDateAndDatedDaysWin() throws {
+        let plan = try plan()
+        XCTAssertNil(plan.session(on: day("2030-02-26")), "a Tuesday before the normal week")
+        XCTAssertNil(plan.session(on: day("2030-03-12")), "a dated day off wins over the weekly Tuesday")
+        XCTAssertEqual(plan.restNote(on: day("2030-03-12")), "Holiday")
+        XCTAssertEqual(plan.session(on: day("2030-03-19"))?.exercises[0].sets, 3)
+        XCTAssertEqual(plan.nextSession(after: day("2030-03-06"))?.key, "2030-03-19/a")
+    }
+
+    func testDraftWeightOrderIsDatedThenLastThenStart() throws {
+        let plan = try plan()
+        let last = ["press": 27.5]
+        let dated = WorkoutDraft.start(plan.session(on: day("2030-03-05"))!, lastWeights: last)
+        XCTAssertEqual(dated.exercises[0].sets.map(\.weightKg), [22.5, 22.5])
+        let later = WorkoutDraft.start(plan.session(on: day("2030-03-19"))!, lastWeights: last)
+        XCTAssertEqual(later.exercises[0].sets.first?.weightKg, 27.5)
+        XCTAssertEqual(WorkoutDraft.start(plan.session(on: day("2030-03-19"))!).exercises[0].sets.first?.weightKg, 20)
+        XCTAssertNil(later.exercises[1].sets[0].weightKg, "bodyweight")
+        XCTAssertNil(later.exercises[3].sets[0].weightKg, "picked on the day")
+    }
+
+    func testChangingAWeightCarriesToSetsNotYetDone() throws {
+        var draft = WorkoutDraft.start(try plan().session(on: day("2030-03-19"))!)
+        draft.exercises[0].sets[2].done = true
+        draft.setWeight(25, exercise: 0, set: 0)
+        XCTAssertEqual(draft.exercises[0].sets.map(\.weightKg), [25, 25, 20])
+    }
+
+    func testDraftSurvivesBeingClosed() throws {
+        let name = "TrainingPlanTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        var draft = WorkoutDraft.start(try plan().session(on: day("2030-03-05"))!)
+        draft.exercises[0].sets[0].done = true
+        WorkoutDraftStore.save(draft, defaults)
+        XCTAssertEqual(WorkoutDraftStore.load(defaults), draft)
+        WorkoutDraftStore.clear(defaults)
+        XCTAssertNil(WorkoutDraftStore.load(defaults))
+    }
+
+    @MainActor
+    func testFinishingKeepsOnlyTickedSets() throws {
+        let container = try ModelContainer(for: WorkoutSession.self, GymExercise.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        var draft = WorkoutDraft.start(try plan().session(on: day("2030-03-05"))!, now: day("2030-03-05"))
+        XCTAssertNil(draft.makeSession(in: container.mainContext), "nothing ticked")
+
+        draft.exercises[0].sets[0].done = true
+        draft.exercises[0].sets[1].reps = 8
+        draft.exercises[0].sets[1].done = true
+        draft.updatedAt = draft.startedAt.addingTimeInterval(40 * 60)
+        let session = try XCTUnwrap(draft.makeSession(in: container.mainContext))
+
+        XCTAssertEqual(session.planKey, "2030-03-05/a")
+        XCTAssertEqual(session.durationMinutes, 40)
+        XCTAssertEqual(session.gymExercises.count, 1)
+        let exercise = session.gymExercises[0]
+        XCTAssertEqual(exercise.sets, 2)
+        XCTAssertEqual(exercise.weightKg, 22.5)
+        XCTAssertEqual(exercise.setLog?.sets.map(\.reps), [10, 8])
+        XCTAssertEqual(exercise.volumeKg, 18 * 22.5 * 2, "both dumbbells count")
+    }
+}

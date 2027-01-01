@@ -33,6 +33,9 @@ final class WorkoutSession {
     // Tennis details (encoded as JSON string to avoid optional relationship complexity)
     var tennisDetailsJSON: String?
 
+    /// Which planned session this was ("yyyy-MM-dd/templateID"), for sessions logged from the training plan.
+    var planKey: String?
+
     // Gym exercises stored as separate models linked by session ID
     @Relationship(deleteRule: .cascade)
     var gymExercises: [GymExercise]
