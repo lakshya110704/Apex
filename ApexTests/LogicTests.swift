@@ -163,6 +163,9 @@ final class LogicTests: XCTestCase {
 
     func testGeminiCallIsBlockedWithoutConsent() async {
         let ai = ClaudeService()
+        let wasDemo = ai.demoMode
+        defer { ai.setDemoMode(wasDemo) }
+        ai.setDemoMode(false)
         let oldProvider = ai.provider
         ai.setProvider(.gemini)
         let oldKey = ai.apiKey, oldConsent = ai.aiConsentGiven
@@ -438,6 +441,9 @@ final class LogicTests: XCTestCase {
 
     func testMissingKeyAndConsentErrorsNameTheProvider() async {
         let ai = ClaudeService()
+        let wasDemo = ai.demoMode
+        defer { ai.setDemoMode(wasDemo) }
+        ai.setDemoMode(false)
         let oldProvider = ai.provider, oldKey = ai.apiKey(for: .openai), oldConsent = ai.consent(for: .openai)
         defer { ai.setAPIKey(oldKey, for: .openai); ai.setConsent(oldConsent, for: .openai); ai.setProvider(oldProvider) }
         ai.setProvider(.openai)
