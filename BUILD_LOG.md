@@ -1,4 +1,4 @@
-# Apex - Dev Log
+# Apex - Build Log
 
 A running journal of everything built, why it was built, and how it works.
 
@@ -454,6 +454,47 @@ The finished check-in is now saved right away. It used to wait for SwiftData's a
 
 ### Seen on screen
 Fresh install on the simulator: a project picked in the check-in was in the saved row. A focus session kept the right time through 2 minutes in Settings, and through closing and reopening the app. Not seen: the check-in and refresh after a real night, real Health data, and the evening check-in following the morning one.
+
+---
+
+## Session 18 - Workout tracking, sprint 1
+
+### What
+A training plan now lives in Apex. Today's session shows on Today and Workouts with weights filled in, each set is logged and saved as you go, past sessions show set by set, and the plan's daily targets and meals are on Nutrition.
+
+### Approach
+- The plan is a JSON file at `private/TrainingPlan.json` (gitignored). A build step copies it into the app, so nothing personal is in this public repository. A build without the file has no plan and works as before.
+- A session in progress is a draft saved on every tap. It becomes a workout only when finished, with only the ticked sets.
+- A weight starts from the plan's value for that date, else what you lifted last time, else the plan's starting weight.
+
+### Alternatives
+| Option | For | Against |
+|---|---|---|
+| Templates that prefill the old form | Quickest | No set by set log, no dated plan |
+| **A plan in the app (chosen)** | Every set kept, exact, works offline | More to build |
+| Let the AI coach run the plan | Flexible | Can get weights wrong, needs a key and internet |
+
+For storage, sets are kept as JSON on the exercise (as tennis details already are) rather than a new model, which keeps the data migration to two optional fields.
+
+### Flow
+```mermaid
+flowchart LR
+  F[private plan file] --> P[TrainingPlan]
+  P --> C[Today's session card]
+  C -->|Start| D[Draft, saved on every tap]
+  D -->|Finish| W[Workout with each set]
+  W -->|last weight| C
+```
+
+### Also fixed
+- A gym or tennis workout could be lost if the app was closed right after saving. Both now save at once.
+- Days before the plan was added showed as missed.
+
+### Tests
+123 of 123 pass on a fresh iOS simulator. The new build was installed over the previous one and the old data was still there. On the simulator: started a session early, changed a weight, ticked sets, killed the app, resumed and finished.
+
+### Not checked
+The card on an actual training day, real Health data, and a real phone.
 
 ---
 

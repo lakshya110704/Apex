@@ -95,7 +95,7 @@ Add your name, then choose an AI provider and add its key in Settings.
 - Seen on a simulator screen (iOS 18.0): app icon, first-run Health, notification and calendar prompts, the check-in with Health denied, the Today notice, the Workouts muscle recovery list, Nutrition, Progress, the Muscles Worked heatmap, Coach (the banner shows No Data until there is a sleep or HRV reading) and Settings (including the Gemini sharing switch). Both light and dark mode were checked on Today, Progress, Muscles Worked, Coach and Settings; the other screens (check-ins, workout logging sheets, camera) were not checked in light mode. The Today dashboard, the new figure, the blue to red heat scale and the provider picker were seen in both modes except Settings, which was seen in dark mode. Test connection and the automatic model load were run from the simulator with a fake OpenAI key and showed OpenAI's real 401 message. The picker itself was seen only with an injected sample list (removed afterwards). I have not run any of this with a valid key for any provider, so what the real Gemini, OpenAI or Claude lists contain is untested. Not seen: any real AI reply.
 - Not yet done for an App Store release: a hosted privacy policy URL (the text is in PRIVACY.md), a support URL (the GitHub issues page can serve), App Store listing and TestFlight setup (needs an Apple Developer account and a team ID).
 
-History and design notes are in [DEVLOG.md](DEVLOG.md).
+History and design notes are in [BUILD_LOG.md](BUILD_LOG.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Privacy
 
