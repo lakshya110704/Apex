@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4FEE5D986F055A0C6B9C856B /* LiftProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE5206D01D605D7750EB20C7 /* LiftProgressTests.swift */; };
+		B4AD4AD9ED8D2C1F8F753F34 /* LiftProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5022AA714C497BE3B07B13CA /* LiftProgressView.swift */; };
+		31E31F8F46BC2858D8E7CDD6 /* LiftProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991E86C70CBA122CDD27701B /* LiftProgress.swift */; };
 		03DDC94A99EAB602BBB3CB4C /* BodyFigure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 759E75B96EC4F87F61853A7F /* BodyFigure.swift */; };
 		05ED99591FB762CDAF0A76F2 /* TrainingPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3F84A71C838B6AFCCC430C3 /* TrainingPlan.swift */; };
 		06EC5E169933286D091F3C49 /* ApexCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB9C73FF778EF13CEC432BC3 /* ApexCard.swift */; };
@@ -113,6 +116,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		DE5206D01D605D7750EB20C7 /* LiftProgressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiftProgressTests.swift; sourceTree = "<group>"; };
+		5022AA714C497BE3B07B13CA /* LiftProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiftProgressView.swift; sourceTree = "<group>"; };
+		991E86C70CBA122CDD27701B /* LiftProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiftProgress.swift; sourceTree = "<group>"; };
 		000774557371B3864BA00DED /* WeightCoachLiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightCoachLiveTests.swift; sourceTree = "<group>"; };
 		012C8660D2462677B66A69B7 /* TennisTrends.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TennisTrends.swift; sourceTree = "<group>"; };
 		08D172ECBAA552236C508936 /* UserProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserProfile.swift; sourceTree = "<group>"; };
@@ -303,6 +309,7 @@
 				56A0CB78CF53E2D9B62A3001 /* Progression.swift */,
 				1279B2309CBEE0D96C56350A /* SleepSchedule.swift */,
 				012C8660D2462677B66A69B7 /* TennisTrends.swift */,
+				991E86C70CBA122CDD27701B /* LiftProgress.swift */,
 				25DB4A9B432A2A575B69C958 /* TrainingSetup.swift */,
 				507E2A9740158FE143C87798 /* WatchMatching.swift */,
 				3E4894E01E9995BD49223FDC /* WeeklyReviewEngine.swift */,
@@ -402,6 +409,7 @@
 				BA9F56CD310373B52E5AA3E6 /* TrainingPlanTests.swift */,
 				F54434D0542F1C0D9D19071A /* WeeklyReviewTests.swift */,
 				000774557371B3864BA00DED /* WeightCoachLiveTests.swift */,
+				DE5206D01D605D7750EB20C7 /* LiftProgressTests.swift */,
 				7F0DC5E56F0D29207253519B /* WeightCoachTests.swift */,
 			);
 			path = ApexTests;
@@ -414,6 +422,7 @@
 				FB279B79196F68170121D471 /* MuscleHeatmapView.swift */,
 				481E4CDBE4D93590B49DEB57 /* ProgressView.swift */,
 				0FE6D8B0A7B62DA05A3D7726 /* TennisTrendsView.swift */,
+				5022AA714C497BE3B07B13CA /* LiftProgressView.swift */,
 				A9D5E45EE015EA718D9C12C0 /* WeeklyReviewView.swift */,
 			);
 			path = Progress;
@@ -607,6 +616,7 @@
 				AC1C5A60AD29A095304FE8F3 /* TrainingPlanTests.swift in Sources */,
 				DC3854A49C4C98AA04D74679 /* WeeklyReviewTests.swift in Sources */,
 				71A263BB7D97ECC9C6F77716 /* WeightCoachLiveTests.swift in Sources */,
+				4FEE5D986F055A0C6B9C856B /* LiftProgressTests.swift in Sources */,
 				E48D493669B9A1BDD37FBDC7 /* WeightCoachTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -676,7 +686,9 @@
 				83C7DC4C34FBD805B71841FF /* SleepSchedule.swift in Sources */,
 				294BF0BAC31C54B38B91B3A0 /* TennisLogView.swift in Sources */,
 				E1BED24DAAADF1D6ADA5FE18 /* TennisTrends.swift in Sources */,
+				31E31F8F46BC2858D8E7CDD6 /* LiftProgress.swift in Sources */,
 				6AC9DED04241A97DBD9C9700 /* TennisTrendsView.swift in Sources */,
+				B4AD4AD9ED8D2C1F8F753F34 /* LiftProgressView.swift in Sources */,
 				AAA14CB1206560601201601D /* TodayView.swift in Sources */,
 				23E2167013B718C9024455FA /* TrainingCard.swift in Sources */,
 				05ED99591FB762CDAF0A76F2 /* TrainingPlan.swift in Sources */,

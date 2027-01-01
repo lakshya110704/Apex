@@ -30,6 +30,9 @@ struct ApexProgressView: View {
                         weeklyReviewLink
                             .padding(.horizontal)
 
+                        liftsLink
+                            .padding(.horizontal)
+
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                             streakTile(title: "Workout streak", icon: "flame.fill", value: profile?.workoutStreak ?? 0, color: ApexColor.danger)
                             streakTile(title: "Meal streak", icon: "leaf.fill", value: profile?.mealStreak ?? 0, color: ApexColor.success)
@@ -198,6 +201,38 @@ struct ApexProgressView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Weekly review").apexLabel()
                     Text("\(thisWeek ? "This week" : "Last week") · \(written ? "coach's review ready" : "see how it went")")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(ApexColor.textPrimary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundStyle(ApexColor.textSecondary)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(ApexColor.cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+    }
+
+    // MARK: - Lifts
+
+    private var liftsLink: some View {
+        let lifts = LiftProgress.lifts(in: workouts)
+        let bests = lifts.filter(\.isNewBest).count
+        return NavigationLink(destination: LiftProgressView()) {
+            HStack(spacing: 14) {
+                Image(systemName: "chart.line.uptrend.xyaxis")
+                    .font(.title2)
+                    .foregroundStyle(ApexColor.accent)
+                    .frame(width: 36)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Lifts and bests").apexLabel()
+                    Text(lifts.isEmpty ? "Log a gym session to start"
+                         : "\(lifts.count) exercise\(lifts.count == 1 ? "" : "s")"
+                           + (bests > 0 ? " · \(bests) new best\(bests == 1 ? "" : "s")" : ""))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(ApexColor.textPrimary)
                 }
