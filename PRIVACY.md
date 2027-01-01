@@ -24,6 +24,7 @@ AI features are off until you pick a provider in Settings, add your own API key 
 
 - a summary of your health and activity numbers listed above
 - your logged workouts and meals for the day
+- for the daily plan and coach chat: your last three sessions of each lift (up to 12 exercises), with weights, reps, how they felt and your best
 - today's calendar event titles and times
 - GitHub commit counts and repository names (private repository names included), if you are signed in
 - your chat messages from today, a short recap of your coach chats from the last three days you chatted, and the goals and notes saved in Coach Memory (coach chat and gym weights)

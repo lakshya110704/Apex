@@ -31,6 +31,8 @@ struct ApexContext {
     var customNote: String = ""
     // Activity
     var recentWorkoutTypes: [String] = []
+    /// What was lifted lately and the bests, from `LiftProgress.coachLines`.
+    var liftLines: [String] = []
     var todayMealCalories: Int = 0
     var todayMeals: Int = 0
     // Nutrition targets & macros
@@ -466,6 +468,11 @@ final class ClaudeService {
         lines.append("7-day avg active calories: \(Int(ctx.weeklyAvgActiveCalories))")
         if !ctx.recentWorkoutTypes.isEmpty {
             lines.append("Recent logged: \(ctx.recentWorkoutTypes.prefix(5).joined(separator: ", "))")
+        }
+
+        if !ctx.liftLines.isEmpty {
+            lines.append("\n── LIFTS LOGGED IN APEX ──")
+            lines += ctx.liftLines
         }
 
         if !ctx.focusProjects.isEmpty {

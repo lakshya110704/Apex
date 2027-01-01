@@ -52,6 +52,23 @@ final class LiftProgressTests: XCTestCase {
         XCTAssertEqual(lift.records.map(\.value), ["40 sec"])
     }
 
+    @MainActor
+    func testCoachGetsRecentDaysNewestFirstAndTheBest() {
+        let history = ["2030-03-01", "2030-03-08", "2030-03-15", "2030-03-22"].enumerated().map {
+            workout($0.element, "Press", [(10, 20 + Double($0.offset) * 2.5)])
+        }
+        let lines = LiftProgress.coachLines(history)
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertTrue(lines[0].hasPrefix("Press: "))
+        XCTAssertTrue(lines[0].contains("at 27.5 kg"))
+        XCTAssertFalse(lines[0].contains("at 20 kg"), "only the last three days")
+        XCTAssertTrue(lines[0].contains("Heaviest: 27.5 kg × 10"))
+
+        var context = ApexContext()
+        context.liftLines = lines
+        XCTAssertTrue(ClaudeService().buildContextMessage(context).contains(lines[0]))
+    }
+
     func testLessHelpIsBetterOnAnAssistedMachine() throws {
         let lift = try XCTUnwrap(LiftProgress.lifts(in: [
             workout("2030-03-01", "Assisted pull-up", [(8, 30)]),

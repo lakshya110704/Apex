@@ -136,6 +136,23 @@ enum LiftProgress {
         }
     }
 
+    // MARK: - For the coach
+
+    static let coachLifts = 12
+    static let coachDays = 3
+
+    /// One line per exercise, most recently done first: its last few days and its best.
+    static func coachLines(_ workouts: [WorkoutSession], calendar: Calendar = .current) -> [String] {
+        lifts(in: workouts, calendar: calendar).prefix(coachLifts).map { lift in
+            let recent = lift.points.suffix(coachDays).reversed().map { point in
+                let felt = point.log.effort.map { ", felt \($0.label)" } ?? ""
+                return "\(CoachMemoryEngine.shortDate(point.date)): \(point.log.summary)\(felt)"
+            }
+            let best = lift.records.first.map { ". \($0.label): \($0.value)" } ?? ""
+            return "\(lift.name): \(recent.joined(separator: "; "))\(best)"
+        }
+    }
+
     private static func point(on date: Date, _ log: SetLog) -> Point {
         let estimates = log.sets.map { set -> Double in
             guard log.kind == .reps, let kg = set.weightKg, kg > 0, set.reps > 0 else { return 0 }

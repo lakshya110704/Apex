@@ -617,6 +617,7 @@ struct CoachView: View {
             focusProjects: todayCheckIn?.focusProjectNames ?? [],
             customNote: todayCheckIn?.customFocusNote ?? "",
             recentWorkoutTypes: Array(workouts.prefix(7).map { $0.type.rawValue }),
+            liftLines: LiftProgress.coachLines(workouts),
             todayMealCalories: totalCalories,
             todayMeals: mealsToday.count,
             calorieTarget: cTarget,

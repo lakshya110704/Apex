@@ -943,6 +943,7 @@ struct TodayView: View {
                 focusProjects: todayCheckIn?.focusProjectNames ?? [],
                 customNote: todayCheckIn?.customFocusNote ?? "",
                 recentWorkoutTypes: Array(workouts.prefix(7).map { $0.type.rawValue }),
+                liftLines: LiftProgress.coachLines(workouts),
                 todayMealCalories: totalCaloriesToday,
                 todayMeals: todayMeals.count,
                 calendarEvents: calendar.todayEvents.map { $0.summary },
