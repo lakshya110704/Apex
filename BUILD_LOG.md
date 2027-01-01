@@ -658,6 +658,36 @@ A real sign-in, so the redirect, secret and repository access are still unproven
 
 ---
 
+## Sleep times and goals before the Today plan
+
+### What
+Apex asks for your goals and usual wake and bed times (weekdays and weekends) before it plans a day. The plan starts at the wake time and winds down 30 minutes before bed. When Health has no sleep for last night, the morning check-in asks for it. Skipping leaves a reminder card on Today, and goals are checked again after 30 days.
+
+### Approach
+| Option | For | Against |
+|---|---|---|
+| **Ask in setup (chosen)** | Simple, and the times are what the person means | Typed once by hand |
+| Read the Health sleep schedule | No typing | Found no way for an app to read it |
+| Suggest from the last 14 nights | Less typing | Nothing to suggest without history |
+
+### Flow
+```mermaid
+flowchart LR
+  O[Open Apex] --> S{Setup done or skipped?}
+  S -->|no| Q[Goals and sleep times]
+  Q --> M[Morning check-in]
+  S -->|yes| M
+  M --> P[Plan between wake and bed]
+```
+
+### Tests
+154 ran on the iOS 27.2 simulator (iPhone 18 Pro), 0 failed, 1 live AI test skipped. By hand: setup comes first on a fresh install, the check-in asks for last night's sleep, the demo plan runs 08:00 to 23:00 on a Saturday, Skip leaves the card, and an install upgraded from main keeps its plan and XP and sees setup.
+
+### Not checked
+A real iPhone, real Health sleep, a real AI provider, and the 30 day goals check on screen.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills
