@@ -13,6 +13,11 @@ flowchart TD
   G[private/GitHub.json, not in Git] -->|copied at build| S
   F[private/TrainingPlan.json, not in Git] -->|copied at build| T[TrainingPlan]
   T --> C[Plan changes: moves, skips, tournament]
+  M --> P[Lift charts and bests]
+  P --> A
+  H2[Health weight and typed weigh-ins] --> E2[Weight check]
+  E2 -->|offers a lower calorie target| M
+  M --> X2[Backup file]
   C --> V
   H[Apple Watch workouts] -->|matched by day| M
   M --> K[Workout streak]
@@ -38,15 +43,18 @@ flowchart TD
 - Training plan: dated sessions, set by set logging, session history, planned meals.
 - Next weights picked by AI from a short list the plan's rules allow, with a reason on each. The rules decide when there is no usable answer.
 - Effort (Easy, Right, Hard) after each weighted lift, last time's sets, interval and rest timers, editing past gym sessions.
+- Lift charts and personal bests, shared with the coach and the daily plan.
+- One-tap planned meals, weigh-ins with a weight chart, the calorie check, and a backup export.
 - Moving and skipping sessions, tournament week, Apple Watch workouts matched to logged sessions, a streak that keeps rest days.
 
 ## Planned
-- Progress charts and personal bests, coach access to lifts, data export.
+- Restoring from a backup file.
 
 ## What changed
 - Workout tracking sprint 1: added `TrainingPlan`, `WorkoutDraft` and `SetLog`; `GymExercise.setsJSON` and `WorkoutSession.planKey` (both optional); gym and tennis saves are now written at once. `DEVLOG.md` is now `BUILD_LOG.md`.
 - Workout tracking sprint 2: added `Progression`, `IntervalClock` and the timer and edit screens; `SetLog` keeps planned sets and reps, and plan exercises can set rest, interval lengths and a weekly ramp (all optional).
 - Workout tracking sprint 3: added `PlanChanges` (saved apart from the plan, so a change can be undone), `WatchMatching`, `WorkoutStreak` and `PlanChangesView`. The streak is now worked out from saved workouts instead of counted up on each log.
+- Workout tracking sprint 4: added `LiftProgress`, `WeightCheck` and `DataExport`; weigh-ins are kept in UserDefaults; on assisted lifts progress now means less help.
 - AI weights: added `WeightCoach` (what the AI sees, its limits, reading the answer) and `WeightPicker` (when it runs); `SetLog` keeps the effort (optional). `Progression` is now the limit and the stand-in instead of the decider. Claude Opus 5.6 picks weights when a Claude key is saved and sharing is on, whichever provider the coach uses.
 - GitHub sign-in: added `GitHubAuth`; `GitHubService` reads the signed-in account's commits instead of public events for a typed username.
 - Sleep and goals: added `SleepSchedule`, `SleepSetup` (saved in UserDefaults) and `SleepGoalsSetupView`; goals are Coach Memory goals.

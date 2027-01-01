@@ -688,6 +688,49 @@ A real iPhone, real Health sleep, a real AI provider, and the 30 day goals check
 
 ---
 
+## Workout tracking, sprint 4
+
+### What
+- Progress has Lifts and bests: a chart, personal bests and history for each exercise.
+- The coach and the daily plan see recent lifts and bests.
+- Planned meals log with one tap.
+- Nutrition has weigh-ins, a weight chart and the plan's calorie check: if weight is flat for two weeks or more, it offers 150 kcal less.
+- Settings makes a backup file of what was logged.
+- Fix: on assisted lifts, hitting every rep now means less help, not more.
+
+### Approach
+| Choice | Instead of | Why |
+|---|---|---|
+| Swift Charts | Hand-drawn charts | Built into iOS |
+| Bests worked out from saved sets | A stored bests table | Editing a session corrects them |
+| A short lift summary to the coach | Every logged set | Smaller request, less shared |
+| Calorie cut offered, never below 1800 | Changing the target on its own | The person decides |
+| Typed weigh-ins kept in Apex | Writing to Health | Apex only reads Health |
+| Export only | Export and restore | Restore needs care with duplicates, not built yet |
+
+### Flow
+```mermaid
+flowchart LR
+  L[Logged sets] --> B[Charts and bests]
+  L --> C[Coach and daily plan]
+  H[Health weight] --> W[Weigh-ins]
+  T[Typed weigh-in] --> W
+  W --> K{Flat for 2 weeks?}
+  K -->|yes| O[Offer 150 kcal less]
+  M[Planned meal] -->|one tap| N[Meal log]
+  L --> E[Backup file]
+  N --> E
+  W --> E
+```
+
+### Tests
+172 pass on the iOS 27.2 simulator, 0 failed. The live AI weight test is skipped without a key.
+
+### Not checked
+None of the new screens, real Health weigh-ins, the share sheet and a real phone.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills
