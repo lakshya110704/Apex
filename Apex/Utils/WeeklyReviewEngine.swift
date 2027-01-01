@@ -144,7 +144,8 @@ enum WeeklyReviewEngine {
     }
 
     static func stats(weekStart: Date, sessions: [Session], schedule: [Slot], checkIns: [CheckIn],
-                      goals: [String], notes: [String] = [], now: Date = Date(), calendar: Calendar = .current) -> Stats {
+                      goals: [String], notes: [String] = [], now: Date = Date(), calendar: Calendar = .current,
+                      adjust: (Date, [WorkoutType]) -> [WorkoutType] = { $1 }) -> Stats {
         let cal = mondayCalendar(calendar)
         let start = cal.startOfDay(for: weekStart)
         let end = cal.date(byAdding: .day, value: 7, to: start) ?? start
@@ -160,14 +161,14 @@ enum WeeklyReviewEngine {
         var missed: [String] = []
         for offset in 0..<7 {
             guard let day = cal.date(byAdding: .day, value: offset, to: start), day <= now else { continue }
-            for slot in schedule where slot.applies(on: day, calendar: cal) {
-                if let i = unused.firstIndex(where: { $0.type == slot.type && cal.isDate($0.date, inSameDayAs: day) }) {
+            for type in adjust(day, schedule.filter { $0.applies(on: day, calendar: cal) }.map(\.type)) {
+                if let i = unused.firstIndex(where: { $0.type == type && cal.isDate($0.date, inSameDayAs: day) }) {
                     unused.remove(at: i)
                     planned += 1
                     done += 1
                 } else if cal.startOfDay(for: day) < today {
                     planned += 1
-                    missed.append("\(slot.type.rawValue) \(shortWeekday(day, calendar: cal))")
+                    missed.append("\(type.rawValue) \(shortWeekday(day, calendar: cal))")
                 }
                 // Today's session not done yet is neither done nor missed.
             }

@@ -37,7 +37,8 @@ struct WeeklyReviewView: View {
             checkIns: checkIns.filter(\.isComplete).map { WeeklyReviewEngine.CheckIn($0) },
             goals: memories.filter { $0.kind == .goal }.map(\.text),
             notes: memories.filter { $0.kind == .note && !$0.text.hasPrefix(WeeklyReviewEngine.focusPrefix) && !$0.item.isExpired() }
-                .map(\.text)
+                .map(\.text),
+            adjust: { PlanChanges.load().adjust($1, on: $0, plan: TrainingPlan.bundled) }
         )
     }
 

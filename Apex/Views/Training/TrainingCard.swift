@@ -8,22 +8,25 @@ struct TrainingCard: View {
 
     @State private var draft: WorkoutDraft?
     @State private var logging = false
+    @State private var changing = false
+    @AppStorage(PlanChanges.key) private var changesData = Data()
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date()
 
     private var plan: TrainingPlan? { TrainingPlan.bundled }
+    private var changes: PlanChanges { .decode(changesData) }
 
     var body: some View {
-        Group {
+        VStack(alignment: .trailing, spacing: 8) {
             if let draft {
                 card(title: draft.name, label: "In progress",
                      detail: "\(draft.doneSets) of \(draft.totalSets) sets done") {
                     startButton("Resume") { logging = true }
                 }
             } else if let plan {
-                if let session = plan.session(on: now) {
+                if let session = plan.session(on: now, changes: changes) {
                     todayCard(session)
-                } else if let next = plan.nextSession(after: now) {
+                } else if let next = plan.nextSession(after: now, changes: changes) {
                     card(title: next.name,
                          label: "\(isDone(next) ? "Done early" : "Next"): \(next.date.formatted(.dateTime.weekday(.abbreviated).day().month()))",
                          detail: plan.restNote(on: now).map { "Today: \($0)" } ?? "No gym today") {
@@ -35,7 +38,13 @@ struct TrainingCard: View {
                     }
                 }
             }
+            if plan != nil {
+                Button("Move or skip sessions") { changing = true }
+                    .font(.caption.bold())
+                    .foregroundStyle(ApexColor.accent)
+            }
         }
+        .sheet(isPresented: $changing) { PlanChangesView() }
         .onAppear(perform: reload)
         .onChange(of: scenePhase) { _, phase in if phase == .active { reload() } }
         .fullScreenCover(isPresented: $logging, onDismiss: reload) {
