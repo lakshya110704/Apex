@@ -536,6 +536,47 @@ A real phone, the rest-over notification, vibration, a full 8-round run and dark
 
 ---
 
+## Session 20 - Workout tracking, sprint 3
+
+### What
+Planned sessions can be moved or skipped, a tournament week eases the training, Apple Watch workouts join the sessions logged in Apex, and the workout streak no longer breaks on rest days.
+
+### Approach
+- "Move or skip sessions" sits under today's card. Changes are stored apart from the plan, so each can be put back. A moved session keeps its identity, so its history and next weights still follow it. Saturday stays on by default and is skipped by hand on match weekends.
+- Starting a session early and finishing it counts as moving it.
+- Tournament week: half the sets (rounded up) and no intervals from six days before the first match to that Sunday. No leg work on the two days before the match or on the day.
+- A gym or tennis session logged in Apex and a Watch workout of the same type on the same day become one, closest start times first. The logged sets stay; the Watch adds time, heart rate and calories. An untouched imported copy is removed and its XP taken back.
+- The streak counts days trained. It ends when a planned day is missed, or after six days off. With no weekly schedule, after two.
+
+### Alternatives
+| Option | For | Against |
+|---|---|---|
+| **Changes stored beside the plan (chosen)** | Undo anytime, plan file stays as written | One more thing to apply when reading the plan |
+| Edit the plan itself | Simple to read back | A mistake is hard to undo, and a rebuild brings the old plan back |
+| **Streak ends on a missed planned day (chosen)** | Rest days are free, matches the plan | A rained-off tennis day needs skipping |
+| Allow any gap of up to two days | Forgiving, easy to explain | Half the sessions could be missed and the streak would stand |
+| **Match the Watch by day and type (chosen)** | Works when sets are logged late | Two same-type workouts in a day join only the nearest |
+| Match by overlapping times | Stricter | Misses sessions typed in afterwards |
+
+### Flow
+```mermaid
+flowchart LR
+  P[Plan] --> C[Moves, skips, tournament]
+  C --> D[Today's session and week row]
+  D -->|Finish| W[Saved workout]
+  H[Apple Watch] -->|same day and type| W
+  W --> S[Streak]
+  C --> S
+```
+
+### Tests
+133 of 133 pass on a fresh iOS simulator. The build installed over the previous one kept the data. On the simulator: move and move back, skip and put back, and a tournament week with half the sets and no intervals. Three tests of the old day-by-day streak were replaced.
+
+### Not checked
+Apple Watch matching with real Health data, the leg-work limit and the rest-day streak on screen, and a real phone.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills
