@@ -113,6 +113,9 @@ enum AIProvider: String, CaseIterable, Identifiable {
         }
     }
 
+    /// A better model for choosing weights than the one picked in Settings. Nil uses the Settings model.
+    var weightsModel: String? { self == .gemini ? "gemini-3.8-flash" : nil }
+
     var keyPlaceholder: String {
         switch self {
         case .gemini:    return "AIza..."

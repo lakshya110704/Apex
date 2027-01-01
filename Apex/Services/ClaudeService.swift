@@ -339,6 +339,22 @@ final class ClaudeService {
         ))
     }
 
+    // MARK: - Next weights
+
+    /// `data` is `WeightCoach.dataBlock`; the reply is read with `WeightCoach.parse`. Runs in the background,
+    /// so it leaves `isLoading` alone. Throws in demo mode, where the plan's rules set the weights.
+    func nextWeights(data: String) async throws -> String {
+        guard !demoMode else { throw ClaudeError.noAPIKey(provider.displayName) }
+        let spec = AIRequestSpec(system: WeightCoach.systemPrompt, messages: [AIMessage(role: .user, text: data)],
+                                 maxTokens: 4000, wantsJSON: true)
+        guard let preferred = provider.weightsModel else { return try await send(spec, quietly: true) }
+        do {
+            return try await send(spec, model: preferred, quietly: true)
+        } catch ClaudeError.apiError(404, _) {
+            return try await send(spec, quietly: true)
+        }
+    }
+
     // MARK: - Chat
 
     /// `memory` is the block from `CoachMemoryEngine.promptSection`: saved goals and notes plus a recap of earlier chats.
@@ -470,8 +486,10 @@ final class ClaudeService {
 
     // MARK: - Send
 
-    private func send(_ spec: AIRequestSpec) async throws -> String {
+    /// `chosen` replaces the model from Settings. `quietly` leaves `isLoading` alone.
+    private func send(_ spec: AIRequestSpec, model chosen: String? = nil, quietly: Bool = false) async throws -> String {
         let key = apiKey
+        let modelName = chosen ?? model(for: provider)
         if provider.isCloud {
             guard !key.isEmpty else { throw ClaudeError.noAPIKey(provider.displayName) }
             guard aiConsentGiven else { throw ClaudeError.consentRequired(provider.company) }
@@ -479,17 +497,17 @@ final class ClaudeService {
             guard localAIHost.isNotEmpty else { throw ClaudeError.networkError }
         }
 
-        isLoading = true
-        defer { isLoading = false }
+        if !quietly { isLoading = true }
+        defer { if !quietly { isLoading = false } }
 
-        let request = try provider.urlRequest(spec, apiKey: key, model: model(for: provider), localBaseURL: ollamaBaseURL)
+        let request = try provider.urlRequest(spec, apiKey: key, model: modelName, localBaseURL: ollamaBaseURL)
         let reply = try provider.parseFullReply(try await perform(request))
         guard reply.truncated else { return reply.text }
 
         // Cut off at the token limit: ask once more with twice the room, then fall back to the last whole sentence.
         var roomier = spec
         roomier.maxTokens = spec.maxTokens * 2
-        let retryRequest = try provider.urlRequest(roomier, apiKey: key, model: model(for: provider), localBaseURL: ollamaBaseURL)
+        let retryRequest = try provider.urlRequest(roomier, apiKey: key, model: modelName, localBaseURL: ollamaBaseURL)
         let retry = (try? provider.parseFullReply(try await perform(retryRequest))) ?? reply
         let best = retry.text.isEmpty ? reply : retry
         guard best.text.isNotEmpty else { throw ClaudeError.parseError }
