@@ -731,6 +731,33 @@ None of the new screens, real Health weigh-ins, the share sheet and a real phone
 
 ---
 
+## Fixes after checking the screens, and food targets
+
+### What
+- The weight chart keeps 1 kg of room each side, permission prompts wait for setup, and lifts say "weight in kg".
+- Automatic food targets use a weigh-in typed in the last 30 days before Health's weight, and take 500 kcal off for a "Lose fat" goal, never below 1800. Protein is unchanged. Your own or a plan's targets still win.
+
+### Approach
+| Option | For | Against |
+|---|---|---|
+| **Fixed 500 kcal off (chosen)** | Simple, about half a kilo a week | Same for everyone |
+| A share of the estimate | Scales with size | Harder to explain |
+| Height, age and sex formula | Closer estimate | Apex does not ask for them |
+
+### Flow
+```mermaid
+flowchart LR
+  C{Own or plan target?} -->|yes| T[Use it]
+  C -->|no| W[Recent weigh-in, else Health weight] --> E[33 kcal per kg] --> G{Lose fat goal?}
+  G -->|yes| L[500 less, floor 1800]
+  G -->|no| S[As it is]
+```
+
+### Tests
+175 pass on the iOS simulator, 0 failed, 1 live AI test skipped. Screens checked with made-up data before these fixes; the prompt timing, unit label and new targets were not checked on screen.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills
