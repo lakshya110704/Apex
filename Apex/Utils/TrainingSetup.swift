@@ -62,11 +62,12 @@ enum TrainingSetup {
                 if let found = entry(old), isAsApplied(found, old) { context.delete(found) }
             }
         } else if defaults.bool(forKey: scheduleKey) {
-            // Applied by a version that kept no copy of the days. Only an earlier start is safe to carry over.
+            // Applied by a version that kept no copy of the days. Only an earlier start and a missing time
+            // are safe to carry over.
             for item in items {
-                guard let new = start(item), let found = entry(item), let current = found.startsOn, current > new,
-                      found.isEnabled, !found.addedByCoach, found.startMinutes == item.minutes else { continue }
-                found.startsOn = new
+                guard let found = entry(item), found.isEnabled, !found.addedByCoach else { continue }
+                if found.startMinutes == nil { found.startMinutes = item.minutes }
+                if let new = start(item), let current = found.startsOn, current > new { found.startsOn = new }
             }
         } else {
             items.forEach(add)

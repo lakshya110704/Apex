@@ -60,7 +60,8 @@ struct TodayView: View {
             + added.map { PlanUpdateEngine.ScheduleItem(type: $0, startMinutes: nil) }
         return PlanUpdateEngine.inputLines(memories: memories.map(\.item), schedule: schedule)
             + sleepSetup.planLines(sleptHours: sleptHours)
-            + (TrainingPlan.bundled.map { [$0.dayLine(on: Date(), changes: .decode(changesData))] } ?? [])
+            + (TrainingPlan.bundled.map { [$0.dayLine(on: Date(), changes: .decode(changesData),
+                                                        gymAt: items.first { $0.type == .gym }?.startMinutes)] } ?? [])
     }
     private var sleepSetup: SleepSetup { SleepSetup.decode(sleepData) }
     private var sleptHours: Double { sleepSetup.sleptHours(health: healthKit.sleepHoursLast) }

@@ -48,6 +48,15 @@ final class TrainingPlanTests: XCTestCase {
         XCTAssertEqual(plan.dayLine(on: day("2030-03-12"), changes: none), "Training plan today: no gym session (Holiday)")
     }
 
+    func testDayLineGivesTheGymTime() throws {
+        var plan = try plan()
+        plan.schedule = [.init(weekday: 7, type: "Gym", minutes: 1320, startsOn: nil)]
+        let line = "Training plan today: gym session Day A at "
+        XCTAssertEqual(plan.dayLine(on: day("2030-03-05"), changes: PlanChanges()), line + "22:00",
+                       "a day without its own time uses the usual one")
+        XCTAssertEqual(plan.dayLine(on: day("2030-03-05"), changes: PlanChanges(), gymAt: 600), line + "10:00")
+    }
+
     func testDatedEntryChangesSetsWeightsAndReps() throws {
         let session = try XCTUnwrap(plan().session(on: day("2030-03-05")))
         XCTAssertEqual(session.key, "2030-03-05/a")
@@ -168,7 +177,7 @@ final class TrainingScheduleUpdateTests: XCTestCase {
 
     private var container: ModelContainer!
     private var defaults: UserDefaults!
-    private var name = ""
+    private var suite = ""
     private var profile: UserProfile!
     private var context: ModelContext { container.mainContext }
 
@@ -176,14 +185,14 @@ final class TrainingScheduleUpdateTests: XCTestCase {
         container = try ModelContainer(for: WorkoutSession.self, GymExercise.self, UserProfile.self,
                                        WorkoutScheduleEntry.self,
                                        configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        name = "TrainingScheduleUpdateTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: name)!
+        suite = "TrainingScheduleUpdateTests-\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suite)!
         profile = UserProfile(name: "")
         context.insert(profile)
     }
 
     override func tearDown() async throws {
-        defaults.removePersistentDomain(forName: name)
+        defaults.removePersistentDomain(forName: suite)
     }
 
     private func apply(_ items: [TrainingPlan.ScheduleItem]) throws {
@@ -225,8 +234,9 @@ final class TrainingScheduleUpdateTests: XCTestCase {
         defaults.set(true, forKey: "apex_training_schedule_applied")
         context.insert(WorkoutScheduleEntry(dayOfWeek: 7, workoutType: .gym,
                                             startsOn: TrainingPlan.date("2030-03-16")))
-        try apply([gym(3), gym(7, "2030-03-09")])
+        try apply([gym(3), gym(7, "2030-03-09", minutes: 1320)])
         XCTAssertEqual(try entry(7)?.startsOn, TrainingPlan.date("2030-03-09"))
+        XCTAssertEqual(try entry(7)?.startMinutes, 1320)
         XCTAssertNil(try entry(3), "a missing day may be one you removed")
     }
 }

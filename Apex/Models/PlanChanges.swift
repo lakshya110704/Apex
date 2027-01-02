@@ -136,9 +136,14 @@ extension TrainingPlan {
     }
 
     /// What the plan has on `date`, as a line for the daily plan, so it adds no training of its own.
-    func dayLine(on date: Date, changes: PlanChanges, calendar: Calendar = .current) -> String {
+    func dayLine(on date: Date, changes: PlanChanges, gymAt: Int? = nil, calendar: Calendar = .current) -> String {
         if let session = session(on: date, changes: changes, calendar: calendar) {
-            return "Training plan today: gym session \(session.name)"
+            // The day's own time, else the one the schedule set, else the plan's usual gym time.
+            let weekday = calendar.component(.weekday, from: date)
+            let gym = schedule?.filter { $0.type == WorkoutType.gym.rawValue && $0.minutes != nil } ?? []
+            let minutes = gymAt ?? (gym.first { $0.weekday == weekday } ?? gym.first)?.minutes
+            let time = minutes.map { " at \(PlanUpdateEngine.clock($0))" } ?? ""
+            return "Training plan today: gym session \(session.name)\(time)"
         }
         let note = restNote(on: date, calendar: calendar).map { " (\($0))" } ?? ""
         return "Training plan today: no gym session\(note)"

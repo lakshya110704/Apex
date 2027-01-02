@@ -91,7 +91,8 @@ enum PlanUpdateEngine {
     Nothing else goes inside a commitment's hours. Put scheduled sessions at their scheduled time. \
     If the training plan for today is listed, add no workout beyond its session, the scheduled sessions and what its note allows. \
     Quote only the daily targets given; if none is given, name no number. Respect injuries and limits in notes. Work toward their goals. \
-    If sleep times are listed, start the day at the wake time, put a wind-down 30 minutes before bedtime and put nothing after bedtime.
+    If sleep times are listed, start the day at the wake time, put a wind-down 30 minutes before bedtime and put nothing after bedtime. \
+    A session listed with a time stays at that time even if that is close to or after bedtime, with the wind-down after it.
     """
 
     // MARK: Schedule changes from chat
