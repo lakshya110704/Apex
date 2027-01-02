@@ -798,7 +798,7 @@ struct TodayView: View {
                 weeklyWorkoutCount: healthKit.weeklyWorkoutCount,
                 energyLevel: todayCheckIn?.energyLevel ?? 0,
                 recoveryRating: todayCheckIn?.recoveryRating ?? "Moderate",
-                sleepScore: todayCheckIn?.sleepScore ?? 0,
+                sleepScore: sleptHours > 0 ? todayCheckIn?.sleepScore ?? 0 : 0,
                 sleepSchedule: sleepSetup.schedule,
                 focusProjects: todayCheckIn?.focusProjectNames ?? [],
                 customNote: todayCheckIn?.customFocusNote ?? "",

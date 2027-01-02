@@ -75,4 +75,42 @@ final class DailyLoopTests: XCTestCase {
         timer.start(projectName: "Apex", category: .startup, now: at(9))
         XCTAssertEqual(timer.stop(now: at(day: 11, 9)).minutes, 8 * 60)
     }
+
+    // MARK: Food logged from chat
+
+    func testMealLineIsReadAndHidden() {
+        let reply = "Logged it. 100 g protein left.\n\n[meal snack at 20:15: protein bar and 100 g paneer | ~465 kcal | 45g | 30 | 18]"
+        let (text, meals) = CoachMemoryEngine.extractMeals(from: reply, now: at(20, 49))
+        XCTAssertEqual(text, "Logged it. 100 g protein left.")
+        XCTAssertEqual(meals, [.init(type: .snack, date: at(20, 15), text: "protein bar and 100 g paneer",
+                                     calories: 465, protein: 45, carbs: 30, fat: 18)])
+    }
+
+    func testMealTimeStillToComeCountsAsNow() {
+        let meals = CoachMemoryEngine.extractMeals(from: "[meal dinner at 22:30: dal | 400 | 20]", now: at(20, 49)).meals
+        XCTAssertEqual(meals.first?.date, at(20, 49))
+        XCTAssertEqual(meals.first?.fat, 0)
+    }
+
+    func testUnreadableMealLineStaysVisible() {
+        let reply = "Here. [meal snack: a bar]"
+        let result = CoachMemoryEngine.extractMeals(from: reply)
+        XCTAssertEqual(result.text, reply)
+        XCTAssertTrue(result.meals.isEmpty)
+    }
+
+    func testChatSeesTimeSessionsAndMeals() {
+        let block = CoachMemoryEngine.todayBlock(now: at(20, 49), today: ["Gym at 22:00"], tomorrow: ["Tennis"],
+                                                 plan: [], meals: [])
+        XCTAssertTrue(block.contains("20:49"))
+        XCTAssertTrue(block.contains("Gym at 22:00"))
+        XCTAssertTrue(block.contains("Tennis"))
+        XCTAssertTrue(block.contains("None yet"))
+        XCTAssertTrue(ClaudeService().buildContextMessage(ApexContext(planInfo: block)).contains("Gym at 22:00"))
+    }
+
+    func testNoSleepMeansNoRecoveryRating() {
+        let text = ClaudeService().buildContextMessage(ApexContext(recoveryRating: "Moderate", sleepScore: 0))
+        XCTAssertTrue(text.contains("Sleep score: not reported | Recovery: not reported"))
+    }
 }

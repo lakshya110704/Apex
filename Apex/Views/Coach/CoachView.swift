@@ -21,6 +21,7 @@ struct CoachView: View {
     var healthKit: HealthKitService
     var calendar: CalendarService
     var github: GitHubService
+    var gamification: GamificationService
 
     @State private var messages: [ChatMessage] = []
     @State private var inputText = ""
@@ -33,6 +34,8 @@ struct CoachView: View {
     @State private var loadedHistory = false
     /// What the coach saved from a given reply (memories and schedule changes), shown as a chip under it.
     @State private var savedFromReply: [UUID: [String]] = [:]
+    /// Food the coach logged from a given reply, shown with an Undo button.
+    @State private var mealsFromReply: [UUID: [MealEntry]] = [:]
 
     private var todayPlan: DailyPlan? { plans.first(where: { $0.date.isToday }) }
 
@@ -82,14 +85,16 @@ struct CoachView: View {
     private var coachStance: CoachStance {
         let hrv = healthKit.hrv
         let avgHRV = healthKit.weeklyAvgHRV
-        let sleepScore = todayCheckIn?.sleepScore ?? Int(healthKit.sleepHoursLast / 8.0 * 100)
+        let slept = SleepSetup.load().sleptHours(health: healthKit.sleepHoursLast)
+        // 0 means no sleep recorded, which counts neither for nor against.
+        let sleepScore = slept > 0 ? todayCheckIn?.sleepScore ?? Int(slept / 8.0 * 100) : 0
         let energy = todayCheckIn?.energyLevel ?? 3
 
         // No sleep or HRV reading at all: don't present a default as a measurement.
         if hrv == 0 && sleepScore == 0 { return .noData }
 
         let hrvGood = avgHRV > 0 ? hrv >= avgHRV * 0.9 : true
-        let sleepGood = sleepScore >= 65
+        let sleepGood = sleepScore == 0 || sleepScore >= 65
         let energyGood = energy >= 3
 
         let goodCount = [hrvGood, sleepGood, energyGood].filter { $0 }.count
@@ -126,6 +131,9 @@ struct CoachView: View {
                                         .id(message.id)
                                     if let saved = savedFromReply[message.id], !saved.isEmpty {
                                         savedChip(saved)
+                                    }
+                                    ForEach(mealsFromReply[message.id] ?? []) { meal in
+                                        mealChip(meal, from: message.id)
                                     }
                                 }
                                 if isTyping {
@@ -164,6 +172,7 @@ struct CoachView: View {
                 CoachMemoryView(onForgetChats: {
                     messages.removeAll()
                     savedFromReply.removeAll()
+                    mealsFromReply.removeAll()
                     offlineIDs.removeAll()
                 })
             }
@@ -320,6 +329,49 @@ struct CoachView: View {
         .buttonStyle(.plain)
         .padding(.leading, 36)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func mealChip(_ meal: MealEntry, from reply: UUID) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+            Text("Logged \(meal.mealType.rawValue.lowercased()): \(meal.estimatedCalories) kcal, \(Int(meal.proteinGrams)) g protein")
+                .multilineTextAlignment(.leading)
+            Button("Undo") { undo(meal, from: reply) }
+                .underline()
+                .frame(minHeight: 32)
+                .accessibilityLabel("Undo logging \(meal.mealDescription)")
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(ApexColor.accent)
+        .padding(.horizontal, 12)
+        .background(ApexColor.accent.opacity(0.12))
+        .clipShape(Capsule())
+        .padding(.leading, 36)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Saves food the coach heard in chat, the same way Nutrition does. The same food twice in a day is skipped.
+    private func log(_ items: [CoachMemoryEngine.LoggedMeal]) -> [MealEntry] {
+        var known = todayMeals.map(\.mealDescription)
+        var added: [MealEntry] = []
+        for item in items where !CoachMemoryEngine.isDuplicate(item.text, of: known) {
+            let entry = MealEntry(date: item.date, mealType: item.type, mealDescription: item.text,
+                                  estimatedCalories: item.calories, proteinGrams: item.protein,
+                                  carbsGrams: item.carbs, fatGrams: item.fat)
+            context.insert(entry)
+            if let profile { gamification.processMeal(entry, profile: profile, context: context) }
+            known.append(item.text)
+            added.append(entry)
+        }
+        if !added.isEmpty { try? context.save() }
+        return added
+    }
+
+    private func undo(_ meal: MealEntry, from reply: UUID) {
+        mealsFromReply[reply]?.removeAll { $0.id == meal.id }
+        if let profile { gamification.settleXP(-meal.xpEarned, profile: profile) }
+        context.delete(meal)
+        try? context.save()
     }
 
     /// Picks up today's conversation where it was left. Earlier days stay in memory, not on screen.
@@ -547,12 +599,15 @@ struct CoachView: View {
                 let apexCtx = buildApexContext()
                 let raw = try await claude.chat(messages: turns, context: apexCtx, memory: memoryBlock)
                 let (withoutMemory, saves) = CoachMemoryEngine.extract(from: raw)
-                let (response, scheduleChanges) = PlanUpdateEngine.extractScheduleChanges(from: withoutMemory)
-                let assistantMsg = ChatMessage(role: .assistant, content: response.isEmpty ? raw : response)
+                let (withoutSchedule, scheduleChanges) = PlanUpdateEngine.extractScheduleChanges(from: withoutMemory)
+                let (response, eaten) = CoachMemoryEngine.extractMeals(from: withoutSchedule)
+                let assistantMsg = ChatMessage(role: .assistant,
+                                               content: response.isEmpty ? (eaten.isEmpty ? raw : "Logged.") : response)
                 messages.append(assistantMsg)
                 save(assistantMsg)
                 let saved = remember(saves).map(\.savedLabel) + applySchedule(scheduleChanges)
                 if !saved.isEmpty { savedFromReply[assistantMsg.id] = saved }
+                mealsFromReply[assistantMsg.id] = log(eaten)
             } catch {
                 let errMsg = ChatMessage(role: .assistant, content: "Coach offline: \(error.localizedDescription)")
                 offlineIDs.insert(errMsg.id)
@@ -578,11 +633,11 @@ struct CoachView: View {
         let cTarget = calorieTarget(for: profile)
         let pTarget = proteinTarget(for: profile)
 
-        // Schedule vs actual
-        let todayWeekday = cal.component(.weekday, from: Date())
-        let plannedToday = scheduleEntries
-            .filter { $0.dayOfWeek == todayWeekday && $0.isActive(on: Date()) }
-            .map { $0.workoutType.rawValue }
+        // Schedule vs actual, with moves, skips and a tournament applied
+        let now = Date()
+        let changes = PlanChanges.load()
+        let plannedToday = PlanChanges.planned(on: now, entries: scheduleEntries, changes: changes, plan: TrainingPlan.bundled)
+            .map(\.rawValue)
         let completedToday = workoutsToday.map { $0.type.rawValue }
 
         // Workouts logged in Apex this week
@@ -599,9 +654,23 @@ struct CoachView: View {
             }
         }
 
+        let sleptHours = SleepSetup.load().sleptHours(health: healthKit.sleepHoursLast)
+        let todayInfo = CoachMemoryEngine.todayBlock(
+            now: now,
+            today: trainingLines(on: now, changes: changes),
+            tomorrow: trainingLines(on: cal.date(byAdding: .day, value: 1, to: now) ?? now, changes: changes),
+            plan: todayPlan.map { plan in
+                PlanParser.blocks(from: plan.planText).map {
+                    "\($0.time) \($0.activity)" + (plan.doneKeys.contains($0.key) ? " (done)" : "")
+                }
+            } ?? [],
+            meals: mealsToday.map {
+                "\($0.date.shortTime) \($0.mealType.rawValue): \($0.mealDescription) (\($0.estimatedCalories) kcal, \(Int($0.proteinGrams))g protein)"
+            })
+
         return ApexContext(
             userName: profile?.name ?? "Athlete",
-            sleepHours: SleepSetup.load().sleptHours(health: healthKit.sleepHoursLast),
+            sleepHours: sleptHours,
             restingHR: healthKit.restingHeartRate,
             hrv: healthKit.hrv,
             todayActiveCalories: healthKit.todayActiveCalories,
@@ -617,7 +686,7 @@ struct CoachView: View {
             weeklyWorkoutCount: healthKit.weeklyWorkoutCount,
             energyLevel: todayCheckIn?.energyLevel ?? 0,
             recoveryRating: todayCheckIn?.recoveryRating ?? "Moderate",
-            sleepScore: todayCheckIn?.sleepScore ?? 0,
+            sleepScore: sleptHours > 0 ? todayCheckIn?.sleepScore ?? 0 : 0,
             sleepSchedule: SleepSetup.load().schedule,
             focusProjects: todayCheckIn?.focusProjectNames ?? [],
             customNote: todayCheckIn?.customFocusNote ?? "",
@@ -638,7 +707,23 @@ struct CoachView: View {
             weeklyApexWorkouts: weeklyApexWorkouts,
             calendarEvents: calendar.todayEvents.map { $0.summary },
             githubCommitsToday: github.todayCommits,
-            githubActiveRepos: github.activeRepos
+            githubActiveRepos: github.activeRepos,
+            planInfo: todayInfo
         )
+    }
+
+    /// The sessions on `date` with their times, and the training plan's line for it.
+    private func trainingLines(on date: Date, changes: PlanChanges) -> [String] {
+        let weekday = Calendar.current.component(.weekday, from: date)
+        let items = scheduleEntries.filter { $0.dayOfWeek == weekday && $0.isActive(on: date) }.map(\.planItem)
+        var lines = PlanChanges.planned(on: date, entries: scheduleEntries, changes: changes, plan: TrainingPlan.bundled)
+            .map { type in
+                PlanUpdateEngine.sessionLabel(items.first { $0.type == type } ?? .init(type: type, startMinutes: nil))
+            }
+        if let plan = TrainingPlan.bundled {
+            let line = plan.dayLine(on: date, changes: changes, gymAt: items.first { $0.type == .gym }?.startMinutes)
+            lines.append(line.replacingOccurrences(of: "Training plan today: ", with: "Training plan: "))
+        }
+        return lines
     }
 }

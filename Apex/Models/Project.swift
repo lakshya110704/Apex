@@ -88,7 +88,7 @@ final class MorningCheckIn {
     }
 
     static func sleepScore(hours: Double, hrv: Double) -> Int {
-        guard hours > 0 || hrv > 0 else { return 0 }   // no Health data, not a bad night
+        guard hours > 0 else { return 0 }   // no sleep recorded is unknown, not a bad night
         var score = 0
         // Sleep duration (60 pts)
         switch hours {

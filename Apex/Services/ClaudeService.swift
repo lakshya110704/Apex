@@ -387,10 +387,11 @@ final class ClaudeService {
         var systemPrompt = buildCoachSystemPrompt(context: context)
         if memory.isNotEmpty { systemPrompt += "\n\n" + memory }
         systemPrompt += "\n\n" + CoachMemoryEngine.saveInstructions()
+        systemPrompt += "\n\n" + CoachMemoryEngine.mealInstructions
         let filtered = messages.filter { $0.role != .system }
 
         let aiMessages = filtered.map { AIMessage(role: $0.role == .user ? .user : .assistant, text: $0.content) }
-        return try await send(AIRequestSpec(system: systemPrompt, messages: aiMessages, maxTokens: 450))
+        return try await send(AIRequestSpec(system: systemPrompt, messages: aiMessages, maxTokens: 600))
     }
 
     private func buildCoachSystemPrompt(context: ApexContext) -> String {
@@ -411,9 +412,12 @@ final class ClaudeService {
 
         COACHING PHILOSOPHY:
         - Never just agree with a bad decision. Look at the data first, then respond.
-        - Always cite specific numbers from their data in your response.
+        - Back your answer with the numbers that bear on the question, not every number you have.
         - Be direct and honest — not harsh, but completely unambiguous.
-        - If recovery metrics are good, push them. If recovery is poor, enforce rest. Trust the data over their mood.
+        - First do what they asked or answer what they asked. Bring up recovery or training only if they asked, or if it changes a session still to come today.
+        - Never cancel or move a planned session on your own. If recovery is poor, suggest going lighter and let them decide.
+        - Data that is missing or "not reported" is unknown, never bad. Do not call it poor sleep.
+        - Go by NOW and the training planned today and tomorrow. Do not call a session still to come missed or skipped, and do not invent one.
         - Food decisions: check calories remaining and protein target before answering. A treat is fine if budget allows; call it out if it doesn't.
         - Workout skip requests: check HRV vs 7-day avg, sleep score, streak, and scheduled plan. Say no if data supports training.
         - If their HRV is at or above their 7-day average AND sleep score ≥ 65, they have no objective reason to skip a planned workout.
@@ -460,8 +464,9 @@ final class ClaudeService {
 
         lines.append("\n── RECOVERY ──")
         let sleepText = ctx.sleepScore > 0 ? "\(ctx.sleepScore)/100" : "not reported"
+        let recoveryText = ctx.sleepScore > 0 ? ctx.recoveryRating : "not reported"
         let energyText = ctx.energyLevel > 0 ? "\(ctx.energyLevel)/5" : "not reported"
-        lines.append("Sleep score: \(sleepText) | Recovery: \(ctx.recoveryRating) | Energy: \(energyText)")
+        lines.append("Sleep score: \(sleepText) | Recovery: \(recoveryText) | Energy: \(energyText)")
 
         lines.append("\n── TRAINING ──")
         lines.append("Workouts logged in Apex this week: \(ctx.weeklyApexWorkouts)")

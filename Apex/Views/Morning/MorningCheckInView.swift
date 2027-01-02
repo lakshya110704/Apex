@@ -146,7 +146,7 @@ struct MorningCheckInView: View {
             ZStack {
                 RingView(progress: Double(sleepScore) / 100, color: scoreColor, lineWidth: 18, size: 180)
                 VStack(spacing: 4) {
-                    Text("\(sleepScore)")
+                    Text(sleepScore > 0 ? "\(sleepScore)" : "–")
                         .apexDisplay(64)
                         .foregroundStyle(scoreColor)
                     Text(recoveryRating.uppercased())
@@ -553,7 +553,7 @@ struct MorningCheckInView: View {
         case "Peak":     return "Your body is fully charged. Push hard today — you earned it."
         case "High":     return "Solid recovery. Good intensity is on the table today."
         case "Moderate": return "Decent recovery. Keep workout intensity moderate."
-        case "Unknown":  return "No sleep or HRV data yet. Decide today's intensity by how you feel."
+        case "Unknown":  return "No sleep recorded. Decide today's intensity by how you feel."
         default:         return "Your body needs care today. Keep it light and focus on your projects."
         }
     }
