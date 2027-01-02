@@ -155,3 +155,71 @@ final class TrainingSetupTests: XCTestCase {
         XCTAssertEqual(Progression.history(for: "press", in: history).first?.log.workingKg, 17.5)
     }
 }
+
+@MainActor
+final class TrainingScheduleUpdateTests: XCTestCase {
+
+    private var container: ModelContainer!
+    private var defaults: UserDefaults!
+    private var name = ""
+    private var profile: UserProfile!
+    private var context: ModelContext { container.mainContext }
+
+    override func setUp() async throws {
+        container = try ModelContainer(for: WorkoutSession.self, GymExercise.self, UserProfile.self,
+                                       WorkoutScheduleEntry.self,
+                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        name = "TrainingScheduleUpdateTests-\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: name)!
+        profile = UserProfile(name: "")
+        context.insert(profile)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: name)
+    }
+
+    private func apply(_ items: [TrainingPlan.ScheduleItem]) throws {
+        var plan = try TrainingPlan.decode(Data(samplePlanJSON.utf8))
+        plan.schedule = items
+        TrainingSetup.applyIfNeeded(plan, profile: profile, context: context, defaults: defaults)
+    }
+
+    private func entry(_ weekday: Int) throws -> WorkoutScheduleEntry? {
+        try context.fetch(FetchDescriptor<WorkoutScheduleEntry>()).first { $0.dayOfWeek == weekday }
+    }
+
+    private func gym(_ weekday: Int, _ startsOn: String? = nil, minutes: Int? = nil) -> TrainingPlan.ScheduleItem {
+        .init(weekday: weekday, type: "Gym", minutes: minutes, startsOn: startsOn)
+    }
+
+    func testANewPlanMovesAddsAndRemovesUntouchedDays() throws {
+        try apply([gym(3), gym(5), gym(7, "2030-03-16")])
+        try apply([gym(3, minutes: 1320), gym(6), gym(7, "2030-03-09")])
+        XCTAssertEqual(try entry(3)?.startMinutes, 1320)
+        XCTAssertNil(try entry(5))
+        XCTAssertNotNil(try entry(6))
+        XCTAssertEqual(try entry(7)?.startsOn, TrainingPlan.date("2030-03-09"))
+    }
+
+    func testANewPlanLeavesYourOwnChanges() throws {
+        try apply([gym(3), gym(5), gym(7, "2030-03-16")])
+        try entry(3)?.startMinutes = 600
+        try entry(7)?.isEnabled = false
+        context.delete(try XCTUnwrap(entry(5)))
+        try context.save()
+        try apply([gym(3, minutes: 1320), gym(5, minutes: 1320), gym(7, "2030-03-09")])
+        XCTAssertEqual(try entry(3)?.startMinutes, 600)
+        XCTAssertNil(try entry(5), "a day you removed stays removed")
+        XCTAssertEqual(try entry(7)?.startsOn, TrainingPlan.date("2030-03-16"))
+    }
+
+    func testAnOlderInstallGetsTheEarlierStart() throws {
+        defaults.set(true, forKey: "apex_training_schedule_applied")
+        context.insert(WorkoutScheduleEntry(dayOfWeek: 7, workoutType: .gym,
+                                            startsOn: TrainingPlan.date("2030-03-16")))
+        try apply([gym(3), gym(7, "2030-03-09")])
+        XCTAssertEqual(try entry(7)?.startsOn, TrainingPlan.date("2030-03-09"))
+        XCTAssertNil(try entry(3), "a missing day may be one you removed")
+    }
+}
