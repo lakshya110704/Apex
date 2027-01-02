@@ -94,10 +94,10 @@ struct TodayView: View {
                         setupCard
                             .padding(.horizontal)
 
-                        // One thing to do now, then the rest of the day
-                        if showsTraining {
+                        // One thing to do now, then the rest of the day. A late session keeps its Start, in one line.
+                        if showsTraining || trainingOpen {
                             TrainingCard(gamification: gamification, claude: claude, healthKit: healthKit,
-                                         weightPicker: weightPicker, onUpdate: refreshTraining)
+                                         weightPicker: weightPicker, onUpdate: refreshTraining, compact: !showsTraining)
                                 .padding(.horizontal)
                         }
 

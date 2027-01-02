@@ -10,6 +10,8 @@ struct TrainingCard: View {
     var weightPicker: WeightPicker
     /// Called when a session starts, and after the log or the changes sheet closes.
     var onUpdate: () -> Void = {}
+    /// One line with Start, for when something else comes first on Today.
+    var compact = false
     @Environment(\.modelContext) private var context
 
     @State private var draft: WorkoutDraft?
@@ -47,7 +49,7 @@ struct TrainingCard: View {
                     }
                 }
             }
-            if plan != nil {
+            if plan != nil && !compact {
                 Button("Move or skip sessions") { changing = true }
                     .font(.caption.bold())
                     .foregroundStyle(ApexColor.accent)
@@ -69,6 +71,32 @@ struct TrainingCard: View {
     @ViewBuilder
     private func todayCard(_ session: TrainingPlan.Session) -> some View {
         let done = isDone(session)
+        if compact {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(session.name)
+                        .font(.headline)
+                        .foregroundStyle(ApexColor.textPrimary)
+                    Text(done ? "Done today" : "Still to do today")
+                        .font(.subheadline)
+                        .foregroundStyle(ApexColor.textSecondary)
+                }
+                Spacer(minLength: 8)
+                if !done {
+                    Button(choosing ? "Choosing weights..." : "Start") { start(session) }
+                        .disabled(choosing)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(ApexColor.accent)
+                        .frame(minHeight: 44)
+                }
+            }
+            .apexCard()
+        } else {
+            fullCard(session, done: done)
+        }
+    }
+
+    private func fullCard(_ session: TrainingPlan.Session, done: Bool) -> some View {
         card(title: session.name, label: done ? "Done today" : "Today's session",
              detail: session.exercises.map(\.name).joined(separator: ", ")) {
             if done {
