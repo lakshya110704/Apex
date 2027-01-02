@@ -789,6 +789,39 @@ The Today screen by eye, the real model and a real phone.
 
 ---
 
+## Plan changes reaching the app
+
+### What
+A changed training plan now updates the weekly schedule, and Today's plan puts the gym session at its time.
+
+### Approach
+| Problem | Chosen | Alternative | Why |
+|---|---|---|---|
+| The schedule was copied from the plan only once | Update it when the plan's days change, leaving days you or the coach changed or removed | Edit it by hand | Works for every later plan and undoes nothing of yours |
+| Older installs kept no copy of those days | Only fill a missing time and move a later start earlier | Rebuild the schedule | Can't tell a removed day from a new one |
+| The planner got a session name but no time | Give it the day's gym time, else the plan's usual one | Add a schedule day for each dated session | One line, and the schedule stays weekly |
+| A late session could be dropped after bedtime | Tell the planner a timed session stays at its time | Change the bedtime | The sleep times are still right |
+
+Buttons for a run-down Saturday and for swapping intervals were left out: do less and log it.
+
+### Flow
+```mermaid
+flowchart LR
+  P[Plan days] --> C{Changed since last time?}
+  C -->|yes| U{Day untouched by you?}
+  U -->|yes| S[Update the schedule]
+  U -->|no| K[Leave it]
+  P --> L[Today's session and its time] --> A[Daily plan]
+```
+
+### Tests
+182 tests on the iOS simulator: 181 passed, 1 skipped (live AI, no key). Installed on the iPhone.
+
+### Not checked
+Today's plan with a real model after these changes.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills

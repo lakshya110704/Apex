@@ -13,6 +13,8 @@ flowchart TD
   G[private/GitHub.json, not in Git] -->|copied at build| S
   F[private/TrainingPlan.json, not in Git] -->|copied at build| T[TrainingPlan]
   T --> C[Plan changes: moves, skips, tournament]
+  T -->|days changed| WS[Weekly schedule]
+  T -->|today's session and time| A
   M --> P[Lift charts and bests]
   P --> A
   H2[Health weight and typed weigh-ins] --> E2[Weight check]
@@ -60,3 +62,4 @@ flowchart TD
 - GitHub sign-in: added `GitHubAuth`; `GitHubService` reads the signed-in account's commits instead of public events for a typed username.
 - Sleep and goals: added `SleepSchedule`, `SleepSetup` (saved in UserDefaults) and `SleepGoalsSetupView`; goals are Coach Memory goals.
 - Today's plan: the planner now gets the daily targets and today's training plan; `PlanParser` keeps the whole items of a cut-off reply and unreadable data is never shown.
+- Plan changes: `TrainingSetup` updates the weekly schedule whenever the plan's days change, and `TrainingPlan.dayLine` gives the daily plan the gym time.
