@@ -182,7 +182,7 @@ struct SessionLogView: View {
     private func subtitle(_ exercise: DraftExercise) -> String {
         var parts: [String] = []
         if let target = exercise.target { parts.append(target) }
-        if exercise.takesWeight { parts.append(exercise.perHand ? "kg per hand" : "kg") }
+        if exercise.takesWeight { parts.append(exercise.perHand ? "kg per hand" : "weight in kg") }
         switch exercise.kind {
         case .reps, .seconds: if exercise.bodyweight { parts.append("bodyweight") }
         case .rounds:         if exercise.target == nil { parts.append("rounds") }
