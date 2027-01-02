@@ -60,10 +60,13 @@ struct TodayView: View {
             + added.map { PlanUpdateEngine.ScheduleItem(type: $0, startMinutes: nil) }
         return PlanUpdateEngine.inputLines(memories: memories.map(\.item), schedule: schedule)
             + sleepSetup.planLines(sleptHours: sleptHours)
+            + (TrainingPlan.bundled.map { [$0.dayLine(on: Date(), changes: .decode(changesData))] } ?? [])
     }
     private var sleepSetup: SleepSetup { SleepSetup.decode(sleepData) }
     private var sleptHours: Double { sleepSetup.sleptHours(health: healthKit.sleepHoursLast) }
     private var planInputKey: String { PlanUpdateEngine.key(planInputLines) }
+    /// The weight the automatic food targets use, as on Nutrition.
+    private var targetWeight: Double { WeighInStore.weight(health: healthKit.weight, typed: WeighInStore.load()) }
 
     var body: some View {
         NavigationStack {
@@ -320,7 +323,7 @@ struct TodayView: View {
             } else if let plan = todayPlan {
                 let blocks = PlanParser.blocks(from: plan.planText)
                 if blocks.isEmpty {
-                    Text(plan.planText)
+                    Text(PlanParser.isRawData(plan.planText) ? "This plan didn't come through properly. Tap Refresh." : plan.planText)
                         .font(.subheadline)
                         .foregroundStyle(ApexColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -948,6 +951,9 @@ struct TodayView: View {
                 liftLines: LiftProgress.coachLines(workouts),
                 todayMealCalories: totalCaloriesToday,
                 todayMeals: todayMeals.count,
+                calorieTarget: NutritionTargets.calories(weightKg: targetWeight, custom: profile?.customCalorieTarget ?? 0,
+                                                         losingFat: NutritionTargets.wantsFatLoss(memories.map(\.item))),
+                proteinTarget: NutritionTargets.protein(weightKg: targetWeight, custom: profile?.customProteinTarget ?? 0),
                 calendarEvents: calendar.todayEvents.map { $0.summary },
                 githubCommitsToday: github.todayCommits,
                 githubActiveRepos: github.activeRepos,
@@ -957,6 +963,8 @@ struct TodayView: View {
             let adjusted = automatic ? PlanUpdateEngine.adjustmentSummary(oldKey: previousKey, newKey: key) : ""
             // Items you already checked off stay checked if the new plan still has them; XP is settled to match.
             let newKeys = PlanParser.blocks(from: planText).map(\.key)
+            // An unreadable reply must not replace the plan you have.
+            if newKeys.isEmpty && PlanParser.isRawData(planText) { throw ClaudeError.parseError }
             let carried = PlanProgress.carryOver(done: todayPlan?.doneKeys ?? [], previousXP: todayPlan?.xpEarned ?? 0,
                                                  newKeys: newKeys)
             // Delete stale plans for today, then insert fresh

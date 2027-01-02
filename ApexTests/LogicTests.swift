@@ -1017,4 +1017,19 @@ final class LogicTests: XCTestCase {
         let reply = try await service.chat(messages: [ChatMessage(role: .user, content: "What should I do today?")], context: ApexContext())
         XCTAssertTrue(reply.contains("Demo reply"))
     }
+
+    func testCutOffPlanKeepsTheWholeItems() {
+        let cut = #"[{"time":"09:30","category":"morning","activity":"Wake"},{"time":"10:00","category":"nutrition","activity":"Breakfast, 2.5 eggs"},{"time":""#
+        XCTAssertEqual(PlanParser.blocks(from: cut).map(\.time), ["09:30", "10:00"])
+        XCTAssertEqual(PlanParser.blocks(from: "```json\n" + cut).count, 2)
+        XCTAssertTrue(PlanParser.blocks(from: #"[{"time":"09:"#).isEmpty)
+        XCTAssertTrue(PlanParser.isRawData("```json\n[{\"time\":\"09:"))
+        XCTAssertFalse(PlanParser.isRawData("Rest today and walk."))
+    }
+
+    func testDailyTargetReachesThePlanBeforeAnyMealIsLogged() {
+        var ctx = ApexContext()
+        ctx.proteinTarget = 130
+        XCTAssertTrue(ClaudeService().buildContextMessage(ctx).contains("Daily target: 130g protein"))
+    }
 }

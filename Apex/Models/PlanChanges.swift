@@ -135,6 +135,15 @@ extension TrainingPlan {
         return found.exercises.isEmpty ? nil : found
     }
 
+    /// What the plan has on `date`, as a line for the daily plan, so it adds no training of its own.
+    func dayLine(on date: Date, changes: PlanChanges, calendar: Calendar = .current) -> String {
+        if let session = session(on: date, changes: changes, calendar: calendar) {
+            return "Training plan today: gym session \(session.name)"
+        }
+        let note = restNote(on: date, calendar: calendar).map { " (\($0))" } ?? ""
+        return "Training plan today: no gym session\(note)"
+    }
+
     func nextSession(after date: Date, changes: PlanChanges, calendar: Calendar = .current) -> Session? {
         for offset in 1...14 {
             guard let day = calendar.date(byAdding: .day, value: offset, to: date) else { continue }

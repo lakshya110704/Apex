@@ -329,7 +329,8 @@ final class ClaudeService {
         return try await send(AIRequestSpec(
             system: provider == .local ? ollamaSystemPrompt : geminiPrompt,
             messages: [AIMessage(role: .user, text: contextText)],
-            maxTokens: provider == .local ? 800 : 1024
+            // Thinking counts toward the limit, so a small one cuts the plan off part way.
+            maxTokens: provider == .local ? 800 : 8000
         ))
     }
 
@@ -487,9 +488,12 @@ final class ClaudeService {
             if ctx.proteinGrams > 0 {
                 lines.append("Macros: \(Int(ctx.proteinGrams))g protein | \(Int(ctx.carbsGrams))g carbs | \(Int(ctx.fatGrams))g fat")
             }
-            if ctx.proteinTarget > 0 {
-                lines.append("Daily target: \(ctx.calorieTarget) kcal / \(ctx.proteinTarget)g protein")
-            }
+        }
+
+        let targets = [ctx.calorieTarget > 0 ? "\(ctx.calorieTarget) kcal" : nil,
+                       ctx.proteinTarget > 0 ? "\(ctx.proteinTarget)g protein" : nil].compactMap { $0 }
+        if !targets.isEmpty {
+            lines.append("\nDaily target: \(targets.joined(separator: " / "))")
         }
 
         if !ctx.calendarEvents.isEmpty {
