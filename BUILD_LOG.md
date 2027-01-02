@@ -758,6 +758,37 @@ flowchart LR
 
 ---
 
+## Today's plan showing as raw code
+
+### What
+The phone showed the plan as cut-off JSON. It also invented a protein target and put workouts on a rest day.
+
+### Approach
+| Problem | Chosen | Alternative | Why |
+|---|---|---|---|
+| Reply cut off at 1024 tokens, thinking included | 8000 for cloud models | Ask for fewer items | The limit was the cause, and unused room costs nothing |
+| Broken reply printed as is | Keep the whole items; never show or save unreadable data | Retry again | Works for plans already on the phone |
+| Planner knew no targets or rest day | Send the daily targets and today's training plan | Filter its answer afterwards | It can't follow what it isn't told |
+
+Items before the current time still stay as they were when a plan is rebuilt.
+
+### Flow
+```mermaid
+flowchart LR
+  I[Your info, targets, training day] --> M[AI reply]
+  M --> P{Readable items?}
+  P -->|yes| S[Show and save]
+  P -->|no, but data| K[Keep the old plan, say so]
+```
+
+### Tests
+178 tests on the iOS simulator: 177 passed, 1 skipped (live AI, no key).
+
+### Not checked
+The Today screen by eye, the real model and a real phone.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills

@@ -59,3 +59,4 @@ flowchart TD
 - AI weights: added `WeightCoach` (what the AI sees, its limits, reading the answer) and `WeightPicker` (when it runs); `SetLog` keeps the effort (optional). `Progression` is now the limit and the stand-in instead of the decider. Claude Opus 5.6 picks weights when a Claude key is saved and sharing is on, whichever provider the coach uses.
 - GitHub sign-in: added `GitHubAuth`; `GitHubService` reads the signed-in account's commits instead of public events for a typed username.
 - Sleep and goals: added `SleepSchedule`, `SleepSetup` (saved in UserDefaults) and `SleepGoalsSetupView`; goals are Coach Memory goals.
+- Today's plan: the planner now gets the daily targets and today's training plan; `PlanParser` keeps the whole items of a cut-off reply and unreadable data is never shown.
