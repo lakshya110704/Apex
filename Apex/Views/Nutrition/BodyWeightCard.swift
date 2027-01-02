@@ -41,7 +41,8 @@ struct BodyWeightCard: View {
                     PointMark(x: .value("Day", date), y: .value("kg", reading.kg))
                         .foregroundStyle(ApexColor.accent)
                 }
-                .chartYScale(domain: .automatic(includesZero: false))
+                // At least 1 kg of room each side, so a 100 g change doesn't look like a cliff.
+                .chartYScale(domain: (readings.map(\.kg).min()! - 1)...(readings.map(\.kg).max()! + 1))
                 .frame(height: 120)
             }
 
