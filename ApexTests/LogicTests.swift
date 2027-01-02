@@ -379,7 +379,7 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "anthropic-version"), "2023-06-01")
         let json = try body(request)
         XCTAssertEqual(json["system"] as? String, "sys")
-        XCTAssertEqual(json["max_tokens"] as? Int, 300)
+        XCTAssertEqual(json["max_tokens"] as? Int, 300 + AIProvider.reasoningHeadroom)
         let messages = try XCTUnwrap(json["messages"] as? [[String: Any]])
         XCTAssertEqual(messages.map { $0["role"] as? String }, ["user", "assistant", "user"])
         let blocks = try XCTUnwrap(messages[2]["content"] as? [[String: Any]])
