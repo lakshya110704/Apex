@@ -82,14 +82,16 @@ struct CoachView: View {
     private var coachStance: CoachStance {
         let hrv = healthKit.hrv
         let avgHRV = healthKit.weeklyAvgHRV
-        let sleepScore = todayCheckIn?.sleepScore ?? Int(healthKit.sleepHoursLast / 8.0 * 100)
+        let slept = SleepSetup.load().sleptHours(health: healthKit.sleepHoursLast)
+        // 0 means no sleep recorded, which counts neither for nor against.
+        let sleepScore = slept > 0 ? todayCheckIn?.sleepScore ?? Int(slept / 8.0 * 100) : 0
         let energy = todayCheckIn?.energyLevel ?? 3
 
         // No sleep or HRV reading at all: don't present a default as a measurement.
         if hrv == 0 && sleepScore == 0 { return .noData }
 
         let hrvGood = avgHRV > 0 ? hrv >= avgHRV * 0.9 : true
-        let sleepGood = sleepScore >= 65
+        let sleepGood = sleepScore == 0 || sleepScore >= 65
         let energyGood = energy >= 3
 
         let goodCount = [hrvGood, sleepGood, energyGood].filter { $0 }.count
@@ -599,9 +601,11 @@ struct CoachView: View {
             }
         }
 
+        let sleptHours = SleepSetup.load().sleptHours(health: healthKit.sleepHoursLast)
+
         return ApexContext(
             userName: profile?.name ?? "Athlete",
-            sleepHours: SleepSetup.load().sleptHours(health: healthKit.sleepHoursLast),
+            sleepHours: sleptHours,
             restingHR: healthKit.restingHeartRate,
             hrv: healthKit.hrv,
             todayActiveCalories: healthKit.todayActiveCalories,
@@ -617,7 +621,7 @@ struct CoachView: View {
             weeklyWorkoutCount: healthKit.weeklyWorkoutCount,
             energyLevel: todayCheckIn?.energyLevel ?? 0,
             recoveryRating: todayCheckIn?.recoveryRating ?? "Moderate",
-            sleepScore: todayCheckIn?.sleepScore ?? 0,
+            sleepScore: sleptHours > 0 ? todayCheckIn?.sleepScore ?? 0 : 0,
             sleepSchedule: SleepSetup.load().schedule,
             focusProjects: todayCheckIn?.focusProjectNames ?? [],
             customNote: todayCheckIn?.customFocusNote ?? "",

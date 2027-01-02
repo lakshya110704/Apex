@@ -460,8 +460,9 @@ final class ClaudeService {
 
         lines.append("\n── RECOVERY ──")
         let sleepText = ctx.sleepScore > 0 ? "\(ctx.sleepScore)/100" : "not reported"
+        let recoveryText = ctx.sleepScore > 0 ? ctx.recoveryRating : "not reported"
         let energyText = ctx.energyLevel > 0 ? "\(ctx.energyLevel)/5" : "not reported"
-        lines.append("Sleep score: \(sleepText) | Recovery: \(ctx.recoveryRating) | Energy: \(energyText)")
+        lines.append("Sleep score: \(sleepText) | Recovery: \(recoveryText) | Energy: \(energyText)")
 
         lines.append("\n── TRAINING ──")
         lines.append("Workouts logged in Apex this week: \(ctx.weeklyApexWorkouts)")

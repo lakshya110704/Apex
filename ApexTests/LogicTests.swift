@@ -260,6 +260,7 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(MorningCheckIn.sleepScore(hours: 7.5, hrv: 100), 100)
         XCTAssertEqual(MorningCheckIn.recoveryRating(score: 15), "Low")
         XCTAssertGreaterThan(MorningCheckIn.sleepScore(hours: 8, hrv: 0), 0)   // sleep alone still scores
+        XCTAssertEqual(MorningCheckIn.sleepScore(hours: 0, hrv: 85), 0)        // HRV alone is not a night's sleep
     }
 
     func testHealthReadTypesCoverEveryFetcher() {

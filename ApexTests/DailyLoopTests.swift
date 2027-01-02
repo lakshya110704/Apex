@@ -75,4 +75,9 @@ final class DailyLoopTests: XCTestCase {
         timer.start(projectName: "Apex", category: .startup, now: at(9))
         XCTAssertEqual(timer.stop(now: at(day: 11, 9)).minutes, 8 * 60)
     }
+
+    func testNoSleepMeansNoRecoveryRating() {
+        let text = ClaudeService().buildContextMessage(ApexContext(recoveryRating: "Moderate", sleepScore: 0))
+        XCTAssertTrue(text.contains("Sleep score: not reported | Recovery: not reported"))
+    }
 }
