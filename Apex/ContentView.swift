@@ -49,7 +49,7 @@ struct ContentView: View {
                 .tabItem { Label("Progress", systemImage: "chart.bar.fill") }
                 .tag(3)
 
-            CoachView(claude: claude, healthKit: healthKit, calendar: calendar, github: github)
+            CoachView(claude: claude, healthKit: healthKit, calendar: calendar, github: github, gamification: gamification)
                 .tabItem { Label("Coach", systemImage: "brain.head.profile") }
                 .tag(4)
         }

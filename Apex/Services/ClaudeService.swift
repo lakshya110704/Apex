@@ -387,10 +387,11 @@ final class ClaudeService {
         var systemPrompt = buildCoachSystemPrompt(context: context)
         if memory.isNotEmpty { systemPrompt += "\n\n" + memory }
         systemPrompt += "\n\n" + CoachMemoryEngine.saveInstructions()
+        systemPrompt += "\n\n" + CoachMemoryEngine.mealInstructions
         let filtered = messages.filter { $0.role != .system }
 
         let aiMessages = filtered.map { AIMessage(role: $0.role == .user ? .user : .assistant, text: $0.content) }
-        return try await send(AIRequestSpec(system: systemPrompt, messages: aiMessages, maxTokens: 450))
+        return try await send(AIRequestSpec(system: systemPrompt, messages: aiMessages, maxTokens: 600))
     }
 
     private func buildCoachSystemPrompt(context: ApexContext) -> String {

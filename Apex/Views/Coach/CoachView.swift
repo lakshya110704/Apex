@@ -21,6 +21,7 @@ struct CoachView: View {
     var healthKit: HealthKitService
     var calendar: CalendarService
     var github: GitHubService
+    var gamification: GamificationService
 
     @State private var messages: [ChatMessage] = []
     @State private var inputText = ""
@@ -33,6 +34,8 @@ struct CoachView: View {
     @State private var loadedHistory = false
     /// What the coach saved from a given reply (memories and schedule changes), shown as a chip under it.
     @State private var savedFromReply: [UUID: [String]] = [:]
+    /// Food the coach logged from a given reply, shown with an Undo button.
+    @State private var mealsFromReply: [UUID: [MealEntry]] = [:]
 
     private var todayPlan: DailyPlan? { plans.first(where: { $0.date.isToday }) }
 
@@ -129,6 +132,9 @@ struct CoachView: View {
                                     if let saved = savedFromReply[message.id], !saved.isEmpty {
                                         savedChip(saved)
                                     }
+                                    ForEach(mealsFromReply[message.id] ?? []) { meal in
+                                        mealChip(meal, from: message.id)
+                                    }
                                 }
                                 if isTyping {
                                     typingIndicator
@@ -166,6 +172,7 @@ struct CoachView: View {
                 CoachMemoryView(onForgetChats: {
                     messages.removeAll()
                     savedFromReply.removeAll()
+                    mealsFromReply.removeAll()
                     offlineIDs.removeAll()
                 })
             }
@@ -322,6 +329,49 @@ struct CoachView: View {
         .buttonStyle(.plain)
         .padding(.leading, 36)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func mealChip(_ meal: MealEntry, from reply: UUID) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+            Text("Logged \(meal.mealType.rawValue.lowercased()): \(meal.estimatedCalories) kcal, \(Int(meal.proteinGrams)) g protein")
+                .multilineTextAlignment(.leading)
+            Button("Undo") { undo(meal, from: reply) }
+                .underline()
+                .frame(minHeight: 32)
+                .accessibilityLabel("Undo logging \(meal.mealDescription)")
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(ApexColor.accent)
+        .padding(.horizontal, 12)
+        .background(ApexColor.accent.opacity(0.12))
+        .clipShape(Capsule())
+        .padding(.leading, 36)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Saves food the coach heard in chat, the same way Nutrition does. The same food twice in a day is skipped.
+    private func log(_ items: [CoachMemoryEngine.LoggedMeal]) -> [MealEntry] {
+        var known = todayMeals.map(\.mealDescription)
+        var added: [MealEntry] = []
+        for item in items where !CoachMemoryEngine.isDuplicate(item.text, of: known) {
+            let entry = MealEntry(date: item.date, mealType: item.type, mealDescription: item.text,
+                                  estimatedCalories: item.calories, proteinGrams: item.protein,
+                                  carbsGrams: item.carbs, fatGrams: item.fat)
+            context.insert(entry)
+            if let profile { gamification.processMeal(entry, profile: profile, context: context) }
+            known.append(item.text)
+            added.append(entry)
+        }
+        if !added.isEmpty { try? context.save() }
+        return added
+    }
+
+    private func undo(_ meal: MealEntry, from reply: UUID) {
+        mealsFromReply[reply]?.removeAll { $0.id == meal.id }
+        if let profile { gamification.settleXP(-meal.xpEarned, profile: profile) }
+        context.delete(meal)
+        try? context.save()
     }
 
     /// Picks up today's conversation where it was left. Earlier days stay in memory, not on screen.
@@ -549,12 +599,15 @@ struct CoachView: View {
                 let apexCtx = buildApexContext()
                 let raw = try await claude.chat(messages: turns, context: apexCtx, memory: memoryBlock)
                 let (withoutMemory, saves) = CoachMemoryEngine.extract(from: raw)
-                let (response, scheduleChanges) = PlanUpdateEngine.extractScheduleChanges(from: withoutMemory)
-                let assistantMsg = ChatMessage(role: .assistant, content: response.isEmpty ? raw : response)
+                let (withoutSchedule, scheduleChanges) = PlanUpdateEngine.extractScheduleChanges(from: withoutMemory)
+                let (response, eaten) = CoachMemoryEngine.extractMeals(from: withoutSchedule)
+                let assistantMsg = ChatMessage(role: .assistant,
+                                               content: response.isEmpty ? (eaten.isEmpty ? raw : "Logged.") : response)
                 messages.append(assistantMsg)
                 save(assistantMsg)
                 let saved = remember(saves).map(\.savedLabel) + applySchedule(scheduleChanges)
                 if !saved.isEmpty { savedFromReply[assistantMsg.id] = saved }
+                mealsFromReply[assistantMsg.id] = log(eaten)
             } catch {
                 let errMsg = ChatMessage(role: .assistant, content: "Coach offline: \(error.localizedDescription)")
                 offlineIDs.insert(errMsg.id)

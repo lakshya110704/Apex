@@ -242,9 +242,68 @@ enum CoachMemoryEngine {
     }
 }
 
-// MARK: - Today for the chat
+// MARK: - Food logged from chat
 
 extension CoachMemoryEngine {
+
+    struct LoggedMeal: Equatable {
+        let type: MealType
+        let date: Date
+        let text: String
+        let calories: Int
+        let protein: Double
+        let carbs: Double
+        let fat: Double
+    }
+
+    /// Tells the model how to log food. The app saves the line, so the athlete never has to.
+    static let mealInstructions = """
+    FOOD LOG: You can log food. When the athlete says they ate or drank something today that is not already under \
+    MEALS LOGGED TODAY, add one line per meal at the very end of your reply, exactly like this: \
+    [meal snack at 20:15: protein bar and 100 g paneer | 465 | 45 | 30 | 18] \
+    The fields are breakfast, lunch, dinner or snack, then the time they gave (leave out "at HH:MM" if none), the food, \
+    kcal, protein g, carbs g, fat g. Use their numbers and estimate the rest. Never log food they only plan to eat or ask about. \
+    The app saves the line and shows an Undo button, so say it is logged, never ask them to log it, and count it in what is left.
+    """
+
+    /// Splits a coach reply into the text to show and any `[meal ...]` lines.
+    static func extractMeals(from reply: String, now: Date = Date(), calendar: Calendar = .current) -> (text: String, meals: [LoggedMeal]) {
+        let pattern = #"(?:\*\*|__|[*_`])?\[\s*meal\s+(breakfast|lunch|dinner|snack)(?:\s+at\s+(\d{1,2}:\d{2}))?\s*[:\-–—]\s*([^\]]+?)\s*\](?:\*\*|__|[*_`])?"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return (reply, []) }
+        let ns = reply as NSString
+        var meals: [LoggedMeal] = []
+        for match in regex.matches(in: reply, range: NSRange(location: 0, length: ns.length)) {
+            let fields = ns.substring(with: match.range(at: 3)).components(separatedBy: "|")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            guard fields.count >= 3, !fields[0].isEmpty, let calories = number(fields[1]), let protein = number(fields[2]),
+                  let type = MealType.allCases.first(where: { $0.rawValue.lowercased() == ns.substring(with: match.range(at: 1)).lowercased() })
+            else { continue }
+            var date = now
+            if match.range(at: 2).location != NSNotFound {
+                let parts = ns.substring(with: match.range(at: 2)).split(separator: ":").compactMap { Int($0) }
+                // A time still to come would be a slip, so it counts as now.
+                if parts.count == 2, let given = calendar.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: now), given <= now {
+                    date = given
+                }
+            }
+            meals.append(LoggedMeal(type: type, date: date, text: clip(fields[0], maxMemoryLength), calories: Int(calories.rounded()),
+                                    protein: protein, carbs: fields.count > 3 ? number(fields[3]) ?? 0 : 0,
+                                    fat: fields.count > 4 ? number(fields[4]) ?? 0 : 0))
+        }
+        // A line that couldn't be read stays visible, so nothing looks logged when it wasn't.
+        guard !meals.isEmpty else { return (reply, []) }
+        let stripped = regex.stringByReplacingMatches(in: reply, range: NSRange(location: 0, length: ns.length), withTemplate: "")
+        return (tidy(stripped), meals)
+    }
+
+    /// The first number in "~465 kcal" or "45g".
+    private static func number(_ field: String) -> Double? {
+        let flat = field.replacingOccurrences(of: ",", with: "")
+        guard let range = flat.range(of: #"\d+(\.\d+)?"#, options: .regularExpression) else { return nil }
+        return Double(flat[range])
+    }
+
+    // MARK: Today for the chat
 
     /// What the chat needs to know about today: the time, what is planned and what has been eaten.
     static func todayBlock(now: Date, today: [String], tomorrow: [String], plan: [String], meals: [String],
