@@ -88,7 +88,9 @@ enum PlanUpdateEngine {
     /// Rules added to the plan prompts so the model uses the section above.
     static let planRules = """
     If ABOUT THE ATHLETE lists an appointment or commitment with a time, put it in the plan at that time and plan around it. \
-    Put scheduled sessions at their scheduled time. Respect injuries and limits in notes. Work toward their goals. \
+    Nothing else goes inside a commitment's hours. Put scheduled sessions at their scheduled time. \
+    If the training plan for today is listed, add no workout beyond its session, the scheduled sessions and what its note allows. \
+    Quote only the daily targets given; if none is given, name no number. Respect injuries and limits in notes. Work toward their goals. \
     If sleep times are listed, start the day at the wake time, put a wind-down 30 minutes before bedtime and put nothing after bedtime.
     """
 

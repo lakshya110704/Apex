@@ -379,7 +379,7 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "anthropic-version"), "2023-06-01")
         let json = try body(request)
         XCTAssertEqual(json["system"] as? String, "sys")
-        XCTAssertEqual(json["max_tokens"] as? Int, 300)
+        XCTAssertEqual(json["max_tokens"] as? Int, 300 + AIProvider.reasoningHeadroom)
         let messages = try XCTUnwrap(json["messages"] as? [[String: Any]])
         XCTAssertEqual(messages.map { $0["role"] as? String }, ["user", "assistant", "user"])
         let blocks = try XCTUnwrap(messages[2]["content"] as? [[String: Any]])
@@ -1016,5 +1016,20 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(service.isConfigured)
         let reply = try await service.chat(messages: [ChatMessage(role: .user, content: "What should I do today?")], context: ApexContext())
         XCTAssertTrue(reply.contains("Demo reply"))
+    }
+
+    func testCutOffPlanKeepsTheWholeItems() {
+        let cut = #"[{"time":"09:30","category":"morning","activity":"Wake"},{"time":"10:00","category":"nutrition","activity":"Breakfast, 2.5 eggs"},{"time":""#
+        XCTAssertEqual(PlanParser.blocks(from: cut).map(\.time), ["09:30", "10:00"])
+        XCTAssertEqual(PlanParser.blocks(from: "```json\n" + cut).count, 2)
+        XCTAssertTrue(PlanParser.blocks(from: #"[{"time":"09:"#).isEmpty)
+        XCTAssertTrue(PlanParser.isRawData("```json\n[{\"time\":\"09:"))
+        XCTAssertFalse(PlanParser.isRawData("Rest today and walk."))
+    }
+
+    func testDailyTargetReachesThePlanBeforeAnyMealIsLogged() {
+        var ctx = ApexContext()
+        ctx.proteinTarget = 130
+        XCTAssertTrue(ClaudeService().buildContextMessage(ctx).contains("Daily target: 130g protein"))
     }
 }

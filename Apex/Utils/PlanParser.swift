@@ -44,6 +44,14 @@ enum PlanParser {
         return []
     }
 
+    /// Plan data rather than sentences, so it must never be shown as it is.
+    static func isRawData(_ text: String) -> Bool {
+        let start = text.replacingOccurrences(of: "```json", with: "")
+            .replacingOccurrences(of: "```", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return start.hasPrefix("[") || start.hasPrefix("{")
+    }
+
     /// Only lines that start with a real time count, so JSON with "morning|workout" in it is not misread as pipe lines.
     static func pipeFormat(_ text: String) -> [PlanBlock] {
         text.components(separatedBy: "\n").compactMap { line in
@@ -61,6 +69,10 @@ enum PlanParser {
         var candidates = [text]
         if let start = text.firstIndex(of: "["), let end = text.lastIndex(of: "]"), start < end {
             candidates.append(String(text[start...end]))
+        }
+        // A reply cut off part way: keep the items that arrived whole.
+        if let start = text.firstIndex(of: "["), let end = text.lastIndex(of: "}"), start < end {
+            candidates.append(String(text[start...end]) + "]")
         }
         if text.hasPrefix("{"),
            let data = text.data(using: .utf8),

@@ -41,6 +41,13 @@ final class TrainingPlanTests: XCTestCase {
 
     private func day(_ string: String) -> Date { TrainingPlan.date(string)! }
 
+    func testDayLineTellsTheDailyPlanWhatTheTrainingPlanHas() throws {
+        let plan = try plan()
+        let none = PlanChanges()
+        XCTAssertEqual(plan.dayLine(on: day("2030-03-05"), changes: none), "Training plan today: gym session Day A")
+        XCTAssertEqual(plan.dayLine(on: day("2030-03-12"), changes: none), "Training plan today: no gym session (Holiday)")
+    }
+
     func testDatedEntryChangesSetsWeightsAndReps() throws {
         let session = try XCTUnwrap(plan().session(on: day("2030-03-05")))
         XCTAssertEqual(session.key, "2030-03-05/a")

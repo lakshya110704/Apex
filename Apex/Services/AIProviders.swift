@@ -198,7 +198,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             body = [
                 "model": model,
-                "max_tokens": spec.maxTokens,
+                "max_tokens": spec.maxTokens + Self.reasoningHeadroom,
                 "system": spec.system,
                 "messages": anthropicMessages(spec),
             ]

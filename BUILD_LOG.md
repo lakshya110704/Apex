@@ -654,7 +654,7 @@ flowchart LR
 148 ran on the iOS simulator. Two failed because the simulator had demo mode on; they now turn it off themselves and pass. One live AI test is skipped without a key. The sign-in button opens GitHub's page in the simulator.
 
 ### Not checked
-A real sign-in, so the redirect, secret and repository access are still unproven.
+The commit count against GitHub's own numbers. Sign-in itself worked on the iPhone on 2 January.
 
 ---
 
