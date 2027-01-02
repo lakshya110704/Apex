@@ -849,6 +849,36 @@ A real Claude reply with this change, and whether the Console limit has been set
 
 ---
 
+## Coach follows your day and logs food
+
+### What
+The coach now sees the time, today's and tomorrow's sessions, today's plan and the meals logged. It logs food you tell it about, with Undo. A night with no sleep recorded has no score.
+
+### Why it was wrong
+It was not given the training plan or the time, it had no way to save a meal, its instructions said to enforce rest, and HRV alone scored a missing night as 42/100.
+
+### Approach
+| Problem | Chosen | Alternative | Why |
+|---|---|---|---|
+| Logging food from chat | A hidden `[meal ...]` line in the reply, like schedule changes | Tool calls, or a second AI call | Works with all four providers and costs nothing extra. Tool calls are more reliable but differ per provider |
+| Saving it | Straight away with Undo | Ask first | Chosen by Lakshya |
+| Model | Stay on Haiku, compare after | Sonnet | Fix the data first, and Haiku is much cheaper |
+
+### Flow
+```mermaid
+flowchart LR
+  D[Time, sessions, plan, meals] --> C[Coach]
+  C -->|meal line| M[Meal saved, XP] --> U[Undo button]
+```
+
+### Tests
+187 run on the iOS simulator, 0 failures, 1 skipped (live AI, no key).
+
+### Not checked
+A real Haiku reply, and the Undo button on screen. Not on the iPhone yet.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills

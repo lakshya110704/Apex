@@ -30,6 +30,7 @@ flowchart TD
   R -->|limits and stand-in| W[Weight coach]
   A[AI provider, Claude when it has a key] --> W
   X[Goals, notes, sleep, tennis, effort] --> A
+  TD[Time, sessions, plan, meals] --> CH[Coach chat] -->|meal line, undo| M
   W --> V
   V --> D[(Workout draft in UserDefaults)]
   D -->|Finish| M
@@ -40,7 +41,7 @@ flowchart TD
 - Workouts: weekly schedule, gym and tennis logging, Apple Watch import, muscle map, tennis trends.
 - Nutrition: meals from a photo or text, calorie and protein targets.
 - Sign in with GitHub (browser, read-only); today's commits go to the coach.
-- Coach chat with memory, weekly review that adjusts next week, bring your own AI key, demo mode.
+- Coach chat that sees today's sessions, plan and meals and logs food you mention (with Undo), with memory, weekly review that adjusts next week, bring your own AI key, demo mode.
 - Goals and usual sleep times asked before the first plan; the plan stays between them. Typed sleep when Health has none.
 - Training plan: dated sessions, set by set logging, session history, planned meals.
 - Next weights picked by AI from a short list the plan's rules allow, with a reason on each. The rules decide when there is no usable answer.
@@ -50,6 +51,7 @@ flowchart TD
 - Moving and skipping sessions, tournament week, Apple Watch workouts matched to logged sessions, a streak that keeps rest days.
 
 ## Planned
+- Compare Haiku and Sonnet on real coach replies.
 - Restoring from a backup file.
 
 ## What changed
@@ -64,3 +66,4 @@ flowchart TD
 - Today's plan: the planner now gets the daily targets and today's training plan; `PlanParser` keeps the whole items of a cut-off reply and unreadable data is never shown.
 - Plan changes: `TrainingSetup` updates the weekly schedule whenever the plan's days change, and `TrainingPlan.dayLine` gives the daily plan the gym time.
 - Claude replies: the Anthropic request adds `reasoningHeadroom` to `max_tokens`, like the other providers. Spending is capped in the Claude Console, not in the app.
+- Coach chat: gets the time, sessions, plan and meals; `CoachMemoryEngine` reads `[meal ...]` lines and `CoachView` saves them with an Undo; `sleepScore` is 0 when no sleep was recorded.
