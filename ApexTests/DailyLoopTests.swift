@@ -76,6 +76,18 @@ final class DailyLoopTests: XCTestCase {
         XCTAssertEqual(timer.stop(now: at(day: 11, 9)).minutes, 8 * 60)
     }
 
+    // MARK: What the chat is told
+
+    func testChatSeesTimeSessionsAndMeals() {
+        let block = CoachMemoryEngine.todayBlock(now: at(20, 49), today: ["Gym at 22:00"], tomorrow: ["Tennis"],
+                                                 plan: [], meals: [])
+        XCTAssertTrue(block.contains("20:49"))
+        XCTAssertTrue(block.contains("Gym at 22:00"))
+        XCTAssertTrue(block.contains("Tennis"))
+        XCTAssertTrue(block.contains("None yet"))
+        XCTAssertTrue(ClaudeService().buildContextMessage(ApexContext(planInfo: block)).contains("Gym at 22:00"))
+    }
+
     func testNoSleepMeansNoRecoveryRating() {
         let text = ClaudeService().buildContextMessage(ApexContext(recoveryRating: "Moderate", sleepScore: 0))
         XCTAssertTrue(text.contains("Sleep score: not reported | Recovery: not reported"))

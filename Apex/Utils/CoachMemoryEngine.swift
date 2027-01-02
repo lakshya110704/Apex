@@ -241,3 +241,24 @@ enum CoachMemoryEngine {
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 }
+
+// MARK: - Today for the chat
+
+extension CoachMemoryEngine {
+
+    /// What the chat needs to know about today: the time, what is planned and what has been eaten.
+    static func todayBlock(now: Date, today: [String], tomorrow: [String], plan: [String], meals: [String],
+                           calendar: Calendar = .current) -> String {
+        let time = calendar.dateComponents([.hour, .minute], from: now)
+        var lines = ["── NOW ──",
+                     "\(shortDate(now)), \(PlanUpdateEngine.clock((time.hour ?? 0) * 60 + (time.minute ?? 0)))",
+                     "\n── TRAINING PLANNED TODAY ──"]
+        lines += today.isEmpty ? ["Nothing planned"] : today
+        lines.append("\n── TRAINING PLANNED TOMORROW ──")
+        lines += tomorrow.isEmpty ? ["Nothing planned"] : tomorrow
+        if !plan.isEmpty { lines += ["\n── TODAY'S PLAN IN APEX ──"] + plan }
+        lines.append("\n── MEALS LOGGED TODAY ──")
+        lines += meals.isEmpty ? ["None yet"] : meals
+        return lines.joined(separator: "\n")
+    }
+}

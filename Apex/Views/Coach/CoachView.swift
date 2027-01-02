@@ -580,11 +580,11 @@ struct CoachView: View {
         let cTarget = calorieTarget(for: profile)
         let pTarget = proteinTarget(for: profile)
 
-        // Schedule vs actual
-        let todayWeekday = cal.component(.weekday, from: Date())
-        let plannedToday = scheduleEntries
-            .filter { $0.dayOfWeek == todayWeekday && $0.isActive(on: Date()) }
-            .map { $0.workoutType.rawValue }
+        // Schedule vs actual, with moves, skips and a tournament applied
+        let now = Date()
+        let changes = PlanChanges.load()
+        let plannedToday = PlanChanges.planned(on: now, entries: scheduleEntries, changes: changes, plan: TrainingPlan.bundled)
+            .map(\.rawValue)
         let completedToday = workoutsToday.map { $0.type.rawValue }
 
         // Workouts logged in Apex this week
@@ -602,6 +602,18 @@ struct CoachView: View {
         }
 
         let sleptHours = SleepSetup.load().sleptHours(health: healthKit.sleepHoursLast)
+        let todayInfo = CoachMemoryEngine.todayBlock(
+            now: now,
+            today: trainingLines(on: now, changes: changes),
+            tomorrow: trainingLines(on: cal.date(byAdding: .day, value: 1, to: now) ?? now, changes: changes),
+            plan: todayPlan.map { plan in
+                PlanParser.blocks(from: plan.planText).map {
+                    "\($0.time) \($0.activity)" + (plan.doneKeys.contains($0.key) ? " (done)" : "")
+                }
+            } ?? [],
+            meals: mealsToday.map {
+                "\($0.date.shortTime) \($0.mealType.rawValue): \($0.mealDescription) (\($0.estimatedCalories) kcal, \(Int($0.proteinGrams))g protein)"
+            })
 
         return ApexContext(
             userName: profile?.name ?? "Athlete",
@@ -642,7 +654,23 @@ struct CoachView: View {
             weeklyApexWorkouts: weeklyApexWorkouts,
             calendarEvents: calendar.todayEvents.map { $0.summary },
             githubCommitsToday: github.todayCommits,
-            githubActiveRepos: github.activeRepos
+            githubActiveRepos: github.activeRepos,
+            planInfo: todayInfo
         )
+    }
+
+    /// The sessions on `date` with their times, and the training plan's line for it.
+    private func trainingLines(on date: Date, changes: PlanChanges) -> [String] {
+        let weekday = Calendar.current.component(.weekday, from: date)
+        let items = scheduleEntries.filter { $0.dayOfWeek == weekday && $0.isActive(on: date) }.map(\.planItem)
+        var lines = PlanChanges.planned(on: date, entries: scheduleEntries, changes: changes, plan: TrainingPlan.bundled)
+            .map { type in
+                PlanUpdateEngine.sessionLabel(items.first { $0.type == type } ?? .init(type: type, startMinutes: nil))
+            }
+        if let plan = TrainingPlan.bundled {
+            let line = plan.dayLine(on: date, changes: changes, gymAt: items.first { $0.type == .gym }?.startMinutes)
+            lines.append(line.replacingOccurrences(of: "Training plan today: ", with: "Training plan: "))
+        }
+        return lines
     }
 }
