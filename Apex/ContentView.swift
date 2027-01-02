@@ -4,6 +4,7 @@ import SwiftData
 struct ContentView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(SleepSetup.key) private var sleepData = Data()
     @Query private var profiles: [UserProfile]
     @Query(sort: \MorningCheckIn.date, order: .reverse) private var checkIns: [MorningCheckIn]
 
@@ -97,7 +98,9 @@ struct ContentView: View {
             UITabBar.appearance().standardAppearance = appearance
             UITabBar.appearance().scrollEdgeAppearance = appearance
         }
-        .task {
+        // Permission prompts wait until setup is done or skipped, so they don't cover it.
+        .task(id: SleepSetup.decode(sleepData).needsSetup) {
+            guard !SleepSetup.decode(sleepData).needsSetup else { return }
             await gamification.notifications.requestAuthorization()
             gamification.notifications.scheduleWeeklyReview()
         }

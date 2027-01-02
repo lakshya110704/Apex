@@ -160,7 +160,9 @@ struct TodayView: View {
                     .presentationDragIndicator(.visible)
             }
             .sensoryFeedback(.impact(weight: .light), trigger: detail)
-            .task {
+            .task(id: sleepSetup.needsSetup) {
+                // Asked after setup, so the prompts don't cover it.
+                guard !sleepSetup.needsSetup else { return }
                 await healthKit.requestAuthorization()
                 await calendar.requestAuthorization()
                 await github.refresh()
