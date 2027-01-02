@@ -113,4 +113,23 @@ final class PlanProgressTests: XCTestCase {
         XCTAssertEqual(profile.planStreak, 1, "finishing again the same day does not grow the streak")
         try context.save()
     }
+
+    func testUpcomingListsWhatIsAheadOfTheNextItem() {
+        XCTAssertEqual(PlanProgress.upcoming(doneFlags: [true, false, false, true, false], next: 1), [2, 4], "done and missed items stay out")
+        XCTAssertEqual(PlanProgress.upcoming(doneFlags: Array(repeating: false, count: 9), next: 0, limit: 3), [1, 2, 3])
+        XCTAssertEqual(PlanProgress.upcoming(doneFlags: [false, true, false], next: nil), [0, 2], "nothing ahead: earlier open items")
+        XCTAssertEqual(PlanProgress.upcoming(doneFlags: [], next: nil), [])
+    }
+
+    func testTodayOpensWithTheGymSessionOnlyWhenItIsNext() {
+        let gym = PlanBlock(time: "22:00", category: "workout", activity: "Pull day at the gym")
+        let tennis = PlanBlock(time: "16:30", category: "workout", activity: "Tennis practice")
+        let dinner = PlanBlock(time: "20:00", category: "nutrition", activity: "Dinner")
+        XCTAssertTrue(PlanProgress.showsTraining(inProgress: false, sessionOpen: true, next: gym))
+        XCTAssertFalse(PlanProgress.showsTraining(inProgress: false, sessionOpen: true, next: tennis))
+        XCTAssertFalse(PlanProgress.showsTraining(inProgress: false, sessionOpen: true, next: dinner))
+        XCTAssertTrue(PlanProgress.showsTraining(inProgress: false, sessionOpen: true, next: nil), "no plan, or nothing else ahead")
+        XCTAssertFalse(PlanProgress.showsTraining(inProgress: false, sessionOpen: false, next: gym), "done or a rest day")
+        XCTAssertTrue(PlanProgress.showsTraining(inProgress: true, sessionOpen: false, next: dinner), "a started session comes first")
+    }
 }

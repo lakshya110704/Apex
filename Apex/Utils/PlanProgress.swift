@@ -58,6 +58,22 @@ enum PlanProgress {
         return times.indices.first { $0 >= start && !doneFlags[$0] }
     }
 
+    /// The items listed under the next one: what is still ahead, or with nothing ahead, earlier items left open.
+    static func upcoming(doneFlags: [Bool], next: Int?, limit: Int = 4) -> [Int] {
+        let open = doneFlags.indices.filter { !doneFlags[$0] }
+        guard let next else { return Array(open.prefix(limit)) }
+        return Array(open.filter { $0 > next }.prefix(limit))
+    }
+
+    /// Whether Today opens with the gym session instead of the plan's next item: when one is under way,
+    /// or when it is still to do and the next item is that session, or the plan has nothing else ahead.
+    static func showsTraining(inProgress: Bool, sessionOpen: Bool, next: PlanBlock?) -> Bool {
+        if inProgress { return true }
+        guard sessionOpen else { return false }
+        guard let next else { return true }
+        return next.category == "workout" && !next.activity.localizedCaseInsensitiveContains("tennis")
+    }
+
     /// Plan streak after finishing today's plan: +1 if yesterday's was finished, 1 after a gap, unchanged if already counted today.
     static func streak(current: Int, lastCompleted: Date?, now: Date = Date(), calendar: Calendar = .current) -> Int {
         let today = calendar.startOfDay(for: now)

@@ -55,9 +55,6 @@ struct NutritionView: View {
                         logButtons
                             .padding(.horizontal)
 
-                        BodyWeightCard(healthKit: healthKit)
-                            .padding(.horizontal)
-
                         if let plan = TrainingPlan.bundled, let planned = plan.meals, !planned.isEmpty {
                             PlannedMealsCard(meals: planned, notes: plan.mealNotes ?? [], logged: meals) { meal in
                                 let entry = meal.entry()
@@ -250,7 +247,7 @@ struct NutritionView: View {
             }
             .accessibilityElement(children: .combine)
         } else {
-            Text("No daily target yet. Set one in Settings, or add a weigh-in for an estimate.")
+            Text("No daily target yet. Set one in Settings, or add a weigh-in on Progress for an estimate.")
                 .font(.caption)
                 .foregroundStyle(ApexColor.textSecondary)
         }

@@ -3,6 +3,7 @@ import SwiftData
 
 struct TodayView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \WorkoutSession.date, order: .reverse) private var workouts: [WorkoutSession]
     @Query(sort: \MealEntry.date, order: .reverse) private var meals: [MealEntry]
     @Query private var profiles: [UserProfile]
@@ -22,7 +23,6 @@ struct TodayView: View {
     var github: GitHubService
     var focusTimer: FocusTimerService
     var weightPicker: WeightPicker
-    @Binding var selectedTab: Int
 
     @State private var isGeneratingPlan = false
     @State private var detail: Detail?
@@ -32,6 +32,11 @@ struct TodayView: View {
     @State private var xpFloatOffset: CGFloat = 0
     @State private var xpFloatOpacity: Double = 0
     @State private var showingMemory = false
+    @State private var showingFocus = false
+    @State private var showingWholeDay = false
+    /// A gym session is under way, or today's is still to do. Kept as state so the card stays while its log is open.
+    @State private var trainingInProgress = false
+    @State private var trainingOpen = false
     @State private var showingSetup = false
     /// Drive check-off haptics.
     @State private var planToggleCount = 0
@@ -43,7 +48,6 @@ struct TodayView: View {
     private var profile: UserProfile? { profiles.first }
     private var todayPlan: DailyPlan? { plans.first(where: { $0.date.isToday }) }
     private var todayCheckIn: MorningCheckIn? { checkIns.first(where: { $0.date.isToday }) }
-    private var todayWorkouts: [WorkoutSession] { workouts.filter { $0.date.isToday } }
     private var todayMeals: [MealEntry] { meals.filter { $0.date.isToday } }
     private var totalCaloriesToday: Int { todayMeals.reduce(0) { $0 + $1.estimatedCalories } }
 
@@ -75,11 +79,7 @@ struct TodayView: View {
                 ApexColor.background.ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 20) {
-                        // Header
-                        headerSection
-                            .padding(.horizontal)
-
+                    VStack(spacing: 16) {
                         if let notice = healthKit.healthNotice {
                             Text(notice)
                                 .font(.caption)
@@ -94,36 +94,24 @@ struct TodayView: View {
                         setupCard
                             .padding(.horizontal)
 
-                        // The day at a glance: what is next, then what you can do about it
-                        planHero
-                            .padding(.horizontal)
-
-                        TrainingCard(gamification: gamification, claude: claude, healthKit: healthKit, weightPicker: weightPicker)
-                            .padding(.horizontal)
-
-                        if showWeeklyReviewBanner {
-                            weeklyReviewBanner
+                        // One thing to do now, then the rest of the day
+                        if showsTraining {
+                            TrainingCard(gamification: gamification, claude: claude, healthKit: healthKit,
+                                         weightPicker: weightPicker, onUpdate: refreshTraining)
                                 .padding(.horizontal)
                         }
 
-                        quickActions
+                        planCard
                             .padding(.horizontal)
 
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                            activityTile
-                            recoveryTile
-                            nutritionTile
-                            workoutsTile
+                        HStack(spacing: 12) {
+                            foodTile
+                            bodyTile
                         }
                         .padding(.horizontal)
 
-                        FocusTimerCard(focusTimer: focusTimer)
+                        alsoToday
                             .padding(.horizontal)
-
-                        if nextEvent != nil {
-                            calendarTile
-                                .padding(.horizontal)
-                        }
 
                         Spacer(minLength: 32)
                     }
@@ -174,12 +162,15 @@ struct TodayView: View {
             }
             .onAppear {
                 forgetExpiredNotes()
+                refreshTraining()
                 rebuildPlanIfInfoChanged()
             }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { refreshTraining() } }
             .onChange(of: planInputKey) { _, _ in rebuildPlanIfInfoChanged() }
             .onChange(of: healthKit.lastRefresh) { _, _ in rebuildPlanIfInfoChanged() }
             .sheet(isPresented: $showingSetup) { SleepGoalsSetupView() }
             .sheet(isPresented: $showingMemory) { CoachMemoryView() }
+            .sheet(isPresented: $showingFocus) { focusSheet }
             .onChange(of: gamification.xpAnimationTick) { _, _ in
                 animateXP()
             }
@@ -191,10 +182,11 @@ struct TodayView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink(destination: SettingsView(claude: claude, gamification: gamification, github: github)) {
+                    NavigationLink(destination: SettingsView(claude: claude, github: github, healthKit: healthKit, calendar: calendar)) {
                         Image(systemName: "gearshape.fill")
                             .foregroundStyle(ApexColor.textSecondary)
                     }
+                    .accessibilityLabel("Settings")
                 }
             }
         }
@@ -239,28 +231,6 @@ struct TodayView: View {
         }
     }
 
-    private var headerSection: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(greetingText)
-                    .font(.title3)
-                    .foregroundStyle(ApexColor.textSecondary)
-                Text(profile?.name.isEmpty == false ? profile!.name : "Athlete")
-                    .font(.largeTitle.bold())
-                    .foregroundStyle(ApexColor.textPrimary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 4) {
-                Text("Lvl \(profile?.level ?? 1)")
-                    .font(.headline.bold())
-                    .foregroundStyle(ApexColor.accent)
-                Text("\(profile?.xpPoints ?? 0) XP")
-                    .font(.caption)
-                    .foregroundStyle(ApexColor.textSecondary)
-            }
-        }
-    }
-
     private var recoveryStatsSection: some View {
         ApexSectionCard(title: "Recovery", systemImage: "waveform.path.ecg", accentColor: ApexColor.accentCyan) {
             HStack(spacing: 12) {
@@ -288,14 +258,35 @@ struct TodayView: View {
         }
     }
 
-    // MARK: - Plan hero
+    // MARK: - Plan
 
-    private var planHero: some View {
+    private var planBlocks: [PlanBlock] { todayPlan.map { PlanParser.blocks(from: $0.planText) } ?? [] }
+
+    private func nextIndex(_ blocks: [PlanBlock], done: [Bool]) -> Int? {
+        let now = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        return PlanProgress.nextIndex(times: blocks.map(\.time), doneFlags: done,
+                                      now: (now.hour ?? 0) * 60 + (now.minute ?? 0))
+    }
+
+    private var showsTraining: Bool {
+        let blocks = planBlocks
+        let done = Set(todayPlan?.doneKeys ?? [])
+        let next = nextIndex(blocks, done: blocks.map { done.contains($0.key) }).map { blocks[$0] }
+        return PlanProgress.showsTraining(inProgress: trainingInProgress, sessionOpen: trainingOpen, next: next)
+    }
+
+    private func refreshTraining() {
+        trainingInProgress = WorkoutDraftStore.load() != nil
+        let session = TrainingPlan.bundled?.session(on: Date(), changes: .load())
+        trainingOpen = session.map { session in !workouts.contains { $0.planKey == session.key } } ?? false
+    }
+
+    private var planCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 HStack(spacing: 6) {
                     Image(systemName: "calendar.badge.clock").foregroundStyle(ApexColor.accent)
-                    Text("Today's plan").apexLabel()
+                    Text(showsTraining && todayPlan != nil ? "Also planned" : "Today's plan").apexLabel()
                 }
                 Spacer()
                 let aiReady = claude.isConfigured
@@ -370,14 +361,15 @@ struct TodayView: View {
 
     @ViewBuilder
     private func planContent(_ blocks: [PlanBlock], plan: DailyPlan) -> some View {
-        let now = Calendar.current.dateComponents([.hour, .minute], from: Date())
-        let nowMinutes = (now.hour ?? 0) * 60 + (now.minute ?? 0)
         let done = Set(plan.doneKeys)
         let doneFlags = blocks.map { done.contains($0.key) }
         let doneCount = doneFlags.filter { $0 }.count
-        let nextIndex = PlanProgress.nextIndex(times: blocks.map(\.time), doneFlags: doneFlags, now: nowMinutes)
+        let nextIndex = self.nextIndex(blocks, done: doneFlags)
+        let listed = showingWholeDay ? Array(blocks.indices) : PlanProgress.upcoming(doneFlags: doneFlags, next: nextIndex)
 
-        if let nextIndex {
+        if showsTraining {
+            // The session card above already says what is next.
+        } else if let nextIndex {
             let next = blocks[nextIndex]
             VStack(alignment: .leading, spacing: 6) {
                 Text("NEXT UP")
@@ -440,28 +432,22 @@ struct TodayView: View {
             }
         }
 
-        let scrollTarget = blocks[nextIndex ?? max(blocks.count - 1, 0)].id
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 10) {
-                    ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
-                        Button { togglePlanItem(block, in: blocks, plan: plan) } label: {
-                            planChip(block, state: chipState(index: index, next: nextIndex, done: doneFlags[index]))
-                        }
-                        .buttonStyle(PressableStyle())
-                        .accessibilityLabel("\(block.time), \(block.activity)")
-                        .accessibilityValue(doneFlags[index] ? "Done" : "Not done")
-                        .accessibilityHint(doneFlags[index] ? "Tap to mark not done." : "Tap to mark done.")
-                        .id(block.id)
-                    }
+        if !listed.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(listed, id: \.self) { index in
+                    planRow(blocks[index], done: doneFlags[index]) { togglePlanItem(blocks[index], in: blocks, plan: plan) }
+                    if index != listed.last { Divider().overlay(ApexColor.cardBg2) }
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.viewAligned)
-            .onAppear { proxy.scrollTo(scrollTarget, anchor: .leading) }
         }
-        .padding(.horizontal, -18)
-        .contentMargins(.horizontal, 18, for: .scrollContent)
+
+        if showingWholeDay || listed.count < blocks.count {
+            Button(showingWholeDay ? "Show less" : "Show the whole day") {
+                withAnimation(.easeInOut(duration: 0.2)) { showingWholeDay.toggle() }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(ApexColor.accent)
+        }
 
         if doneCount < blocks.count {
             HStack(spacing: 6) {
@@ -479,42 +465,31 @@ struct TodayView: View {
         return streak > 0 ? "\(streak)-day plan streak" : nil
     }
 
-    private enum ChipState { case done, past, next, later }
-
-    private func chipState(index: Int, next: Int?, done: Bool) -> ChipState {
-        if done { return .done }
-        guard let next else { return .past }
-        return index == next ? .next : (index < next ? .past : .later)
-    }
-
-    private func planChip(_ block: PlanBlock, state: ChipState) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+    private func planRow(_ block: PlanBlock, done: Bool, toggle: @escaping () -> Void) -> some View {
+        Button(action: toggle) {
+            HStack(spacing: 12) {
                 Text(block.time)
-                    .font(.system(.caption, design: .monospaced).weight(.semibold))
+                    .font(.subheadline.monospacedDigit())
                     .foregroundStyle(ApexColor.textSecondary)
-                Spacer()
-                Image(systemName: state == .done ? "checkmark.circle.fill" : block.iconName)
-                    .font(.caption)
-                    .foregroundStyle(state == .done ? ApexColor.success : block.accentColor)
+                    .frame(width: 48, alignment: .leading)
+                Text(block.activity)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(done ? ApexColor.textSecondary : ApexColor.textPrimary)
+                    .strikethrough(done, color: ApexColor.textSecondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(done ? ApexColor.success : ApexColor.textSecondary)
             }
-            Text(block.activity)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(state == .done ? ApexColor.textSecondary : ApexColor.textPrimary)
-                .strikethrough(state == .done, color: ApexColor.textSecondary)
-                .lineLimit(3)
-                .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
+            .padding(.vertical, 10)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
         }
-        .padding(12)
-        .frame(width: 148, height: 96, alignment: .topLeading)
-        .background(state == .next ? block.accentColor.opacity(0.14) : ApexColor.cardBg2)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(state == .next ? block.accentColor.opacity(0.6) : Color.clear, lineWidth: 1.5)
-        )
-        .opacity(state == .past ? 0.6 : (state == .done ? 0.75 : 1))
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(block.time), \(block.activity)")
+        .accessibilityValue(done ? "Done" : "Not done")
+        .accessibilityHint(done ? "Tap to mark not done." : "Tap to mark done.")
     }
 
     private func togglePlanItem(_ block: PlanBlock, in blocks: [PlanBlock], plan: DailyPlan) {
@@ -562,178 +537,92 @@ struct TodayView: View {
         return !reviews.contains { Calendar.current.isDate($0.weekStart, inSameDayAs: weekStart) }
     }
 
-    private var weeklyReviewBanner: some View {
-        NavigationLink(destination: WeeklyReviewView(claude: claude, healthKit: healthKit)) {
-            HStack(spacing: 14) {
-                Image(systemName: "calendar.badge.checkmark")
-                    .font(.title2)
-                    .foregroundStyle(ApexColor.accent)
-                    .frame(width: 36)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Your week in review").apexLabel()
-                    Text("See how the week went and adjust next week")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(ApexColor.textPrimary)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.bold())
-                    .foregroundStyle(ApexColor.textSecondary)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ApexColor.accent.opacity(0.12))
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-        .buttonStyle(PressableStyle())
+    // MARK: - Food and body
+
+    private var foodTile: some View {
+        let target = NutritionTargets.calories(weightKg: targetWeight, custom: profile?.customCalorieTarget ?? 0,
+                                               losingFat: NutritionTargets.wantsFatLoss(memories.map(\.item)))
+        let left = target - totalCaloriesToday
+        return tile(.nutrition, title: "Food", systemImage: "fork.knife",
+                    value: target > 0 ? abs(left).formatted() : totalCaloriesToday.formatted(),
+                    caption: target > 0 ? (left >= 0 ? "kcal left" : "kcal over") : "kcal today")
     }
 
-    // MARK: - Quick actions
-
-    private var quickActions: some View {
-        HStack(spacing: 10) {
-            quickAction("Log workout", systemImage: "dumbbell.fill", tab: 1)
-            quickAction("Snap a meal", systemImage: "camera.fill", tab: 2)
-            quickAction("Ask coach", systemImage: "brain.head.profile", tab: 4)
-        }
+    private var bodyTile: some View {
+        tile(.body, title: "Sleep", systemImage: "bed.double.fill",
+             value: sleptHours > 0 ? String(format: "%.1f", sleptHours) : "–",
+             caption: sleptHours > 0 ? "hours last night" : "No sleep data")
     }
 
-    private func quickAction(_ title: String, systemImage: String, tab: Int) -> some View {
-        Button { selectedTab = tab } label: {
-            VStack(spacing: 8) {
-                Image(systemName: systemImage)
-                    .font(.title3)
-                    .foregroundStyle(ApexColor.accent)
-                    .frame(height: 26)
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(ApexColor.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 84)
-            .background(ApexColor.cardBg)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(PressableStyle())
-    }
-
-    // MARK: - Tiles
-
-    private func tile<Content: View>(_ item: Detail, title: String, systemImage: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+    private func tile(_ item: Detail, title: String, systemImage: String, value: String, caption: String) -> some View {
         Button { detail = item } label: {
-            ApexTile(title: title, systemImage: systemImage, content: content)
-        }
-        .buttonStyle(PressableStyle())
-    }
-
-    private var activityTile: some View {
-        tile(.activity, title: "Activity", systemImage: "circle.circle.fill") {
-            HStack(spacing: 14) {
-                ZStack {
-                    RingView(progress: healthKit.moveProgress, color: ApexColor.danger, lineWidth: 7, size: 66)
-                    RingView(progress: healthKit.exerciseProgress, color: ApexColor.success, lineWidth: 7, size: 48)
-                    RingView(progress: healthKit.standProgress, color: ApexColor.accent, lineWidth: 7, size: 30)
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("\(Int(healthKit.todayActiveCalories))")
-                        .apexDisplay(30)
+            ApexTile(title: title, systemImage: systemImage) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(value)
+                        .apexDisplay(40)
                         .foregroundStyle(ApexColor.textPrimary)
-                    Text("kcal moved")
-                        .font(.caption)
+                    Text(caption)
+                        .font(.subheadline)
                         .foregroundStyle(ApexColor.textSecondary)
                 }
             }
         }
+        .buttonStyle(PressableStyle())
     }
 
-    private var recoveryTile: some View {
-        tile(.recovery, title: "Recovery", systemImage: "waveform.path.ecg") {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(sleptHours > 0 ? String(format: "%.1f", sleptHours) : "–")
-                    .apexDisplay(36)
-                    .foregroundStyle(sleptHours > 0 ? sleepColor : ApexColor.textSecondary)
-                Text(sleptHours > 0 ? "hours of sleep" : "No sleep data")
-                    .font(.caption)
-                    .foregroundStyle(ApexColor.textSecondary)
-                Text(healthKit.hrv > 0 ? "HRV \(Int(healthKit.hrv)) ms" : "HRV no data")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(healthKit.hrv > 0 ? hrvColor : ApexColor.textSecondary)
-                    .padding(.top, 4)
+    // MARK: - Also today
+
+    private var alsoToday: some View {
+        VStack(spacing: 0) {
+            if showWeeklyReviewBanner {
+                NavigationLink(destination: WeeklyReviewView(claude: claude, healthKit: healthKit)) {
+                    ApexRow(title: "Your week in review", systemImage: "calendar.badge.checkmark", value: "Ready")
+                }
+                Divider().overlay(ApexColor.cardBg2)
+            }
+            if let event = nextEvent {
+                Button { detail = .calendar } label: {
+                    ApexRow(title: event.title, systemImage: "calendar",
+                            value: event.isAllDay ? "All day" : event.startTime.shortTime)
+                }
+                Divider().overlay(ApexColor.cardBg2)
+            }
+            Button { showingFocus = true } label: {
+                ApexRow(title: "Focus timer", systemImage: "timer",
+                        value: focusTimer.isRunning ? focusTimer.elapsedFormatted : "")
             }
         }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+        .background(ApexColor.cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private var nutritionTile: some View {
-        tile(.nutrition, title: "Nutrition", systemImage: "fork.knife") {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(totalCaloriesToday)")
-                    .apexDisplay(36)
-                    .foregroundStyle(ApexColor.textPrimary)
-                Text("kcal today")
-                    .font(.caption)
-                    .foregroundStyle(ApexColor.textSecondary)
-                Text("\(todayMeals.count) meal\(todayMeals.count == 1 ? "" : "s") logged")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(ApexColor.textSecondary)
-                    .padding(.top, 4)
-            }
+    private var focusSheet: some View {
+        NavigationStack {
+            ScrollView { FocusTimerCard(focusTimer: focusTimer).padding() }
+                .background(ApexColor.background)
+                .navigationTitle("Focus timer")
+                .navigationBarTitleDisplayMode(.inline)
         }
-    }
-
-    private var workoutsTile: some View {
-        tile(.workouts, title: "Training", systemImage: "dumbbell.fill") {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(todayWorkouts.count)")
-                    .apexDisplay(36)
-                    .foregroundStyle(ApexColor.textPrimary)
-                Text(todayWorkouts.isEmpty ? "No workout yet" : "workout\(todayWorkouts.count == 1 ? "" : "s") today")
-                    .font(.caption)
-                    .foregroundStyle(ApexColor.textSecondary)
-                Label("\(profile?.workoutStreak ?? 0) day streak", systemImage: "flame.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle((profile?.workoutStreak ?? 0) > 0 ? ApexColor.danger : ApexColor.textSecondary)
-                    .padding(.top, 4)
-            }
-        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     private var nextEvent: CalendarEvent? {
         calendar.todayEvents.first(where: { $0.endTime > Date() }) ?? calendar.todayEvents.first
     }
 
-    private var calendarTile: some View {
-        Button { detail = .calendar } label: {
-            ApexTile(title: "Next event", systemImage: "calendar") {
-                if let event = nextEvent {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(event.title)
-                            .font(.title3.weight(.bold))
-                            .foregroundStyle(ApexColor.textPrimary)
-                            .lineLimit(2)
-                        Text(event.timeRange)
-                            .font(.caption)
-                            .foregroundStyle(ApexColor.textSecondary)
-                    }
-                }
-            }
-        }
-        .buttonStyle(PressableStyle())
-    }
-
     // MARK: - Detail sheets
 
     private enum Detail: String, Identifiable {
-        case activity, recovery, nutrition, workouts, calendar
+        case body, nutrition, calendar
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .activity:  return "Activity"
-            case .recovery:  return "Recovery"
-            case .nutrition: return "Nutrition"
-            case .workouts:  return "Training"
+            case .body:      return "Sleep and recovery"
+            case .nutrition: return "Food"
             case .calendar:  return "Calendar"
             }
         }
@@ -744,7 +633,8 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     switch item {
-                    case .activity:
+                    case .body:
+                        recoveryStatsSection
                         ApexSectionCard(title: "Activity", systemImage: "circle.circle.fill", accentColor: ApexColor.danger) {
                             ActivityRingsView(
                                 moveProgress: healthKit.moveProgress,
@@ -755,12 +645,8 @@ struct TodayView: View {
                                 standHours: healthKit.todayStandHours
                             )
                         }
-                    case .recovery:
-                        recoveryStatsSection
                     case .nutrition:
                         if todayMeals.isEmpty { emptyDetail("No meals logged today.") } else { nutritionSummarySection }
-                    case .workouts:
-                        if todayWorkouts.isEmpty { emptyDetail("No workouts logged today.") } else { todayWorkoutsSection }
                     case .calendar:
                         if calendar.todayEvents.isEmpty { emptyDetail("No events today.") } else { calendarSection }
                     }
@@ -779,28 +665,6 @@ struct TodayView: View {
             .foregroundStyle(ApexColor.textSecondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 32)
-    }
-
-    private var todayWorkoutsSection: some View {
-        ApexSectionCard(title: "Today's Workouts", systemImage: "dumbbell.fill", accentColor: ApexColor.accent) {
-            ForEach(todayWorkouts) { workout in
-                HStack {
-                    Image(systemName: workout.type.systemImage)
-                        .foregroundStyle(Color.workoutTypeColor(workout.type))
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(workout.type.rawValue)
-                            .font(.subheadline.bold())
-                            .foregroundStyle(ApexColor.textPrimary)
-                        Text("\(workout.durationMinutes)m · \(workout.caloriesBurned) kcal")
-                            .font(.caption)
-                            .foregroundStyle(ApexColor.textSecondary)
-                    }
-                    Spacer()
-                    XPBadge(amount: workout.xpEarned)
-                }
-            }
-        }
     }
 
     private var calendarSection: some View {
@@ -887,16 +751,6 @@ struct TodayView: View {
     }
 
     // MARK: - Actions
-
-    private var greetingText: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        switch hour {
-        case 5..<12:  return "Good morning,"
-        case 12..<17: return "Good afternoon,"
-        case 17..<22: return "Good evening,"
-        default:      return "Hey,"
-        }
-    }
 
     /// Rebuilds today's plan when it was made from different info than you have now. The plan is never edited by hand.
     private func rebuildPlanIfInfoChanged() {

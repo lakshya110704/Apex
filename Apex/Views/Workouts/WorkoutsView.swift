@@ -56,7 +56,8 @@ struct WorkoutsView: View {
 
                         // What to train next
                         if workouts.contains(where: { $0.type == .gym }) {
-                            muscleFocusSection
+                            muscleLink
+                                .padding(.horizontal)
                         }
 
                         // Recent
@@ -183,7 +184,7 @@ struct WorkoutsView: View {
 
     private var quickAddSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Log Workout")
+            Text("Log something else")
                 .apexLabel()
             HStack(spacing: 12) {
                 quickAddButton(type: .tennis, color: ApexColor.tennis)
@@ -194,123 +195,30 @@ struct WorkoutsView: View {
 
     private func quickAddButton(type: WorkoutType, color: Color) -> some View {
         Button { workoutTypeToAdd = type } label: {
-            HStack(spacing: 10) {
-                Image(systemName: type.systemImage)
-                    .font(.title3)
-                    .foregroundStyle(color)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(type.rawValue)
-                        .font(.subheadline.bold())
-                        .foregroundStyle(ApexColor.textPrimary)
-                    Text("+\(type == .tennis ? XPValues.logTennisSession : XPValues.logGymWorkout) XP")
-                        .font(.caption)
-                        .foregroundStyle(color)
-                }
-                Spacer()
-                Image(systemName: "plus.circle.fill")
-                    .foregroundStyle(color)
-            }
-            .padding(14)
-            .background(color.opacity(0.1))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(color.opacity(0.3), lineWidth: 1))
+            Label(type.rawValue, systemImage: type.systemImage)
+                .font(.subheadline.bold())
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(ApexColor.cardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(PressableStyle())
     }
 
     // MARK: - Muscle Recovery
 
-    private var muscleStatuses: [MuscleGroupTracker.Status] {
-        MuscleGroupTracker.statuses(from: workouts)
-    }
-
-    private var muscleFocusSection: some View {
-        let statuses = muscleStatuses
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Train next").apexLabel()
-                Spacer()
-                NavigationLink(destination: MuscleHeatmapView()) {
-                    Label("Muscle map", systemImage: "figure.arms.open")
-                        .font(.caption.bold())
-                        .foregroundStyle(ApexColor.accent)
-                }
-            }
-            .padding(.horizontal)
-
-            if let focus = MuscleGroupTracker.suggestion(from: statuses) {
-                focusHero(focus)
-                    .padding(.horizontal)
-            } else {
-                Label("Every muscle group was trained recently.", systemImage: "checkmark.seal.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(ApexColor.success)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(ApexColor.cardBg)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .padding(.horizontal)
-            }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 10) {
-                    ForEach(statuses) { status in
-                        muscleChip(status)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .contentMargins(.horizontal, 16, for: .scrollContent)
+    private var muscleLink: some View {
+        let focus = MuscleGroupTracker.suggestion(from: MuscleGroupTracker.statuses(from: workouts))
+        return NavigationLink(destination: MuscleHeatmapView()) {
+            ApexRow(title: focus.map { "\($0.muscleGroup.rawValue) next" } ?? "All muscles trained lately",
+                    systemImage: "figure.arms.open",
+                    value: focus.map { $0.daysSinceTrained.map { "\($0) days ago" } ?? "Not trained yet" } ?? "")
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+                .background(ApexColor.cardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-    }
-
-    private func focusHero(_ status: MuscleGroupTracker.Status) -> some View {
-        let color = status.recoveryLevel.color
-        return HStack(spacing: 14) {
-            Image(systemName: status.muscleGroup.systemImage)
-                .font(.title2)
-                .foregroundStyle(color)
-                .frame(width: 52, height: 52)
-                .background(color.opacity(0.15))
-                .clipShape(Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(status.muscleGroup.rawValue)
-                    .apexDisplay(34)
-                    .foregroundStyle(ApexColor.textPrimary)
-                Text(status.daysSinceTrained.map { "\($0) days since your last session" } ?? "Not trained yet")
-                    .font(.subheadline)
-                    .foregroundStyle(color)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(16)
-        .background(ApexColor.cardBg)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(color.opacity(0.4), lineWidth: 1)
-        )
-    }
-
-    private func muscleChip(_ status: MuscleGroupTracker.Status) -> some View {
-        let color = status.recoveryLevel.color
-        return VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: status.muscleGroup.systemImage)
-                .font(.subheadline)
-                .foregroundStyle(color)
-            Text(status.muscleGroup.rawValue)
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(ApexColor.textPrimary)
-            Text(status.gapDescription)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(color)
-                .lineLimit(1)
-        }
-        .padding(12)
-        .frame(width: 118, alignment: .leading)
-        .background(ApexColor.cardBg)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .buttonStyle(PressableStyle())
     }
 
     // MARK: - Weekly Schedule
@@ -500,14 +408,7 @@ struct WorkoutsView: View {
             HStack {
                 Text("Recent").apexLabel()
                 Spacer()
-                if workouts.contains(where: { $0.type == .tennis }) {
-                    NavigationLink("Tennis trends") { TennisTrendsView() }
-                        .font(.caption.bold())
-                        .foregroundStyle(ApexColor.accent)
-                        .buttonStyle(PressableStyle())
-                        .padding(.trailing, 8)
-                }
-                if workouts.count > 4 {
+                if workouts.count > 3 {
                     Button("See all \(workouts.count)") { showingAllHistory = true }
                         .font(.caption.bold())
                         .foregroundStyle(ApexColor.accent)
@@ -515,7 +416,7 @@ struct WorkoutsView: View {
                 }
             }
 
-            ForEach(workouts.prefix(4)) { workout in
+            ForEach(workouts.prefix(3)) { workout in
                 workoutRow(workout)
             }
         }

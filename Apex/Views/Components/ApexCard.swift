@@ -148,3 +148,35 @@ struct EmptyStateView: View {
         .padding(32)
     }
 }
+
+// MARK: - Row
+
+/// One line of a grouped card: what it is, how it stands, and a chevron because it opens something.
+struct ApexRow: View {
+    let title: String
+    let systemImage: String
+    var value = ""
+    var color: Color = ApexColor.accent
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .foregroundStyle(color)
+                .frame(width: 26)
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(ApexColor.textPrimary)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.subheadline)
+                .foregroundStyle(ApexColor.textSecondary)
+                .multilineTextAlignment(.trailing)
+            Image(systemName: "chevron.right")
+                .font(.caption.bold())
+                .foregroundStyle(ApexColor.textSecondary)
+        }
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
+    }
+}

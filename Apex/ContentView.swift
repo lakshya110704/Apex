@@ -33,7 +33,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            TodayView(healthKit: healthKit, claude: claude, gamification: gamification, calendar: calendar, github: github, focusTimer: focusTimer, weightPicker: weightPicker, selectedTab: $selectedTab)
+            TodayView(healthKit: healthKit, claude: claude, gamification: gamification, calendar: calendar, github: github, focusTimer: focusTimer, weightPicker: weightPicker)
                 .tabItem { Label("Today",    systemImage: "sun.max.fill") }
                 .tag(0)
 

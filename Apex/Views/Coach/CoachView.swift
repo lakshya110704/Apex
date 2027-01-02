@@ -145,7 +145,7 @@ struct CoachView: View {
                         }
                     }
 
-                    promptChips
+                    if messages.isEmpty { promptChips }
 
                     Text(claude.demoMode
                          ? "Demo mode: built-in sample replies, nothing is sent. Add a key in Settings for real coaching."

@@ -8,6 +8,8 @@ struct TrainingCard: View {
     var claude: ClaudeService
     var healthKit: HealthKitService
     var weightPicker: WeightPicker
+    /// Called when a session starts, and after the log or the changes sheet closes.
+    var onUpdate: () -> Void = {}
     @Environment(\.modelContext) private var context
 
     @State private var draft: WorkoutDraft?
@@ -51,10 +53,13 @@ struct TrainingCard: View {
                     .foregroundStyle(ApexColor.accent)
             }
         }
-        .sheet(isPresented: $changing) { PlanChangesView() }
+        .sheet(isPresented: $changing, onDismiss: onUpdate) { PlanChangesView() }
         .onAppear(perform: reload)
         .onChange(of: scenePhase) { _, phase in if phase == .active { reload() } }
-        .fullScreenCover(isPresented: $logging, onDismiss: reload) {
+        .fullScreenCover(isPresented: $logging, onDismiss: {
+            reload()
+            onUpdate()
+        }) {
             if let draft = WorkoutDraftStore.load() {
                 SessionLogView(gamification: gamification, draft: draft)
             }
@@ -121,6 +126,7 @@ struct TrainingCard: View {
                 WorkoutDraftStore.save(.start(session, history: workouts, picks: WeightPicksStore.load()))
             }
             reload()
+            onUpdate()
             logging = true
         }
     }
