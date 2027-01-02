@@ -822,6 +822,33 @@ Today's plan with a real model after these changes.
 
 ---
 
+## Claude reply room and spend limit
+
+### What
+Claude replies now get the same extra room as the other providers, so thinking no longer eats a short answer.
+
+### Approach
+| Problem | Chosen | Alternative | Why |
+|---|---|---|---|
+| Claude's thinking counts toward `max_tokens` | Add 1200 tokens to the Claude request | Lower Claude's effort | Same fix as the other providers, and unused room costs nothing |
+| Claude use must stay under $5 in January 2027 | A monthly spend limit in the Claude Console | Count cost inside Apex | The limit is exact and needs no code |
+
+### Flow
+```mermaid
+flowchart LR
+  A[Apex request, answer size + 1200] --> C{Under the Console limit?}
+  C -->|yes| R[Reply]
+  C -->|no| E[Error until the limit resets or is raised]
+```
+
+### Tests
+171 passed and 1 skipped (live AI, no key) on the iOS simulator, before the plan changes above were merged.
+
+### Not checked
+A real Claude reply with this change, and whether the Console limit has been set.
+
+---
+
 ## Upcoming / Ideas
 
 - **Drill ratings** - rate each drill in the tennis log so trends can show weakest drills

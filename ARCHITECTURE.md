@@ -63,3 +63,4 @@ flowchart TD
 - Sleep and goals: added `SleepSchedule`, `SleepSetup` (saved in UserDefaults) and `SleepGoalsSetupView`; goals are Coach Memory goals.
 - Today's plan: the planner now gets the daily targets and today's training plan; `PlanParser` keeps the whole items of a cut-off reply and unreadable data is never shown.
 - Plan changes: `TrainingSetup` updates the weekly schedule whenever the plan's days change, and `TrainingPlan.dayLine` gives the daily plan the gym time.
+- Claude replies: the Anthropic request adds `reasoningHeadroom` to `max_tokens`, like the other providers. Spending is capped in the Claude Console, not in the app.
