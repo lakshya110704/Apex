@@ -236,13 +236,18 @@ struct CoachView: View {
 
     private var todayMeals: [MealEntry] { meals.filter { $0.date.isToday } }
 
+    private var bodyWeight: Double {
+        WeighInStore.weight(health: healthKit.weight, typed: WeighInStore.load())
+    }
+
     private func calorieTarget(for profile: UserProfile?) -> Int {
         guard let profile else { return 0 }
-        return NutritionTargets.calories(weightKg: healthKit.weight, custom: profile.customCalorieTarget)
+        return NutritionTargets.calories(weightKg: bodyWeight, custom: profile.customCalorieTarget,
+                                         losingFat: NutritionTargets.wantsFatLoss(memories.map(\.item)))
     }
 
     private func proteinTarget(for profile: UserProfile?) -> Int {
-        NutritionTargets.protein(weightKg: healthKit.weight, custom: profile?.customProteinTarget ?? 0)
+        NutritionTargets.protein(weightKg: bodyWeight, custom: profile?.customProteinTarget ?? 0)
     }
 
     private func statChip(value: String, label: String, color: Color) -> some View {

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		577145E30912766EF94797E2 /* FoodTargetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 185BCB6CE4F2BBB7C479D773 /* FoodTargetTests.swift */; };
 		25C7BBD17D7F6DA9C72903BC /* AssistedProgressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E64CD68A0F71FC24D2A4FAB /* AssistedProgressionTests.swift */; };
 		61660E802921D49B3420F38B /* DataExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1385841D8FCBE797FCFD55F6 /* DataExportTests.swift */; };
 		286F1260F12BD34BA073F53D /* BackupSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 465D2C079EBDFF6103907839 /* BackupSection.swift */; };
@@ -124,6 +125,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		185BCB6CE4F2BBB7C479D773 /* FoodTargetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodTargetTests.swift; sourceTree = "<group>"; };
 		7E64CD68A0F71FC24D2A4FAB /* AssistedProgressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistedProgressionTests.swift; sourceTree = "<group>"; };
 		1385841D8FCBE797FCFD55F6 /* DataExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportTests.swift; sourceTree = "<group>"; };
 		465D2C079EBDFF6103907839 /* BackupSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupSection.swift; sourceTree = "<group>"; };
@@ -433,6 +435,7 @@
 				E3C783F28B856CFBFDDC176F /* WeightCheckTests.swift */,
 				1385841D8FCBE797FCFD55F6 /* DataExportTests.swift */,
 				7E64CD68A0F71FC24D2A4FAB /* AssistedProgressionTests.swift */,
+				185BCB6CE4F2BBB7C479D773 /* FoodTargetTests.swift */,
 				7F0DC5E56F0D29207253519B /* WeightCoachTests.swift */,
 			);
 			path = ApexTests;
@@ -645,6 +648,7 @@
 				80ECE4DB5A253B9C34D1C529 /* WeightCheckTests.swift in Sources */,
 				61660E802921D49B3420F38B /* DataExportTests.swift in Sources */,
 				25C7BBD17D7F6DA9C72903BC /* AssistedProgressionTests.swift in Sources */,
+				577145E30912766EF94797E2 /* FoodTargetTests.swift in Sources */,
 				E48D493669B9A1BDD37FBDC7 /* WeightCoachTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

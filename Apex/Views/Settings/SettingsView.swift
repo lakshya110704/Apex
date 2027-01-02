@@ -107,7 +107,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Daily targets").foregroundStyle(ApexColor.textSecondary)
                     } footer: {
-                        Text("Leave empty to use an estimate from your body weight in Health (33 kcal and 1.8 g protein per kg). Nutrition and the coach use these numbers.")
+                        Text("Leave empty to use an estimate from your latest weigh-in or Health weight (33 kcal and 1.8 g protein per kg, 500 kcal less with a Lose fat goal). Nutrition and the coach use these numbers.")
                             .foregroundStyle(ApexColor.textSecondary)
                     }
 

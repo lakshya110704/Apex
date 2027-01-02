@@ -5,6 +5,8 @@ struct NutritionView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \MealEntry.date, order: .reverse) private var meals: [MealEntry]
     @Query private var profiles: [UserProfile]
+    @Query private var memories: [CoachMemory]
+    @AppStorage(WeighInStore.key) private var weighInData = Data()
     private var profile: UserProfile? { profiles.first }
 
     var claude: ClaudeService
@@ -25,11 +27,15 @@ struct NutritionView: View {
     private var totalProtein: Double { mealsOnDate.reduce(0.0) { $0 + $1.proteinGrams } }
     private var totalCarbs: Double  { mealsOnDate.reduce(0.0) { $0 + $1.carbsGrams } }
     private var totalFat: Double    { mealsOnDate.reduce(0.0) { $0 + $1.fatGrams } }
+    private var bodyWeight: Double {
+        WeighInStore.weight(health: healthKit.weight, typed: WeighInStore.decode(weighInData))
+    }
     private var calorieTarget: Int {
-        NutritionTargets.calories(weightKg: healthKit.weight, custom: profile?.customCalorieTarget ?? 0)
+        NutritionTargets.calories(weightKg: bodyWeight, custom: profile?.customCalorieTarget ?? 0,
+                                  losingFat: NutritionTargets.wantsFatLoss(memories.map(\.item)))
     }
     private var proteinTarget: Int {
-        NutritionTargets.protein(weightKg: healthKit.weight, custom: profile?.customProteinTarget ?? 0)
+        NutritionTargets.protein(weightKg: bodyWeight, custom: profile?.customProteinTarget ?? 0)
     }
 
     var body: some View {
@@ -244,7 +250,7 @@ struct NutritionView: View {
             }
             .accessibilityElement(children: .combine)
         } else {
-            Text("No daily target yet. Set one in Settings, or allow body weight in Health for an estimate.")
+            Text("No daily target yet. Set one in Settings, or add a weigh-in for an estimate.")
                 .font(.caption)
                 .foregroundStyle(ApexColor.textSecondary)
         }

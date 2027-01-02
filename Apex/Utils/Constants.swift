@@ -168,9 +168,24 @@ enum AchievementID: String, CaseIterable {
 /// otherwise rough rules from body weight. Zero means no target yet.
 enum NutritionTargets {
     /// About 33 kcal per kg covers an active day of training; a starting point, not a prescription.
-    static func calories(weightKg: Double, custom: Int = 0) -> Int {
+    /// A "Lose fat" goal takes 500 off, roughly half a kilo a week, but never under `WeightCheck.lowestCalories`.
+    static func calories(weightKg: Double, custom: Int = 0, losingFat: Bool = false) -> Int {
         if custom > 0 { return custom }
-        return weightKg > 0 ? Int(weightKg * 33) : 0
+        guard weightKg > 0 else { return 0 }
+        let usual = Int(weightKg * 33)
+        guard losingFat else { return usual }
+        return max(usual - fatLossCut, min(usual, WeightCheck.lowestCalories))
+    }
+
+    static let fatLossCut = 500
+
+    /// Whether one of your goals is to lose fat or weight.
+    static func wantsFatLoss(_ memories: [CoachMemoryEngine.Item], on date: Date = Date()) -> Bool {
+        memories.contains { item in
+            let text = item.text.lowercased()
+            return item.kind == .goal && item.isActive(on: date)
+                && (text.contains("lose fat") || text.contains("lose weight"))
+        }
     }
 
     /// 1.8 g per kg, a common target for people who train most days.

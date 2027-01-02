@@ -74,5 +74,11 @@ enum WeighInStore {
         return load(defaults).filter { $0.key >= cutoff }.max { $0.key < $1.key }?.value
     }
 
+    /// The weight the automatic targets use: a weigh-in typed in the last month, otherwise Health's.
+    static func weight(health: Double, typed: [String: Double], now: Date = Date()) -> Double {
+        let cutoff = TrainingPlan.dayString(now.addingTimeInterval(-30 * 86_400))
+        return typed.filter { $0.key >= cutoff }.max { $0.key < $1.key }?.value ?? health
+    }
+
     static func encode(_ entries: [String: Double]) -> Data { (try? JSONEncoder().encode(entries)) ?? Data() }
 }
